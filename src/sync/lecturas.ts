@@ -18,7 +18,7 @@ import {
 	trackerDiaDesde,
 } from "./lecturas-core";
 import { cantidadSinMarcar, HabitoResumenLocal, resumenSemanalDesde } from "./habitos-core";
-import { CarpetaLocal } from "./tipos";
+import { CarpetaLocal, EscritoLocal } from "./tipos";
 import { useLiveQuery } from "./use-live-query";
 
 /**
@@ -63,6 +63,22 @@ export const useBuscarEscritos = (consulta: string, activa: boolean): EscritoDTO
 /** Id (servidor o clientId) de la carpeta de sistema con un propósito dado. */
 export const useCarpetaPorProposito = (proposito: number): number | string | undefined =>
 	useLiveQuery(async () => carpetaPorPropositoDesde(await carpetasDb.todas(), proposito), [proposito]);
+
+/**
+ * Lo que necesita el guard de privacidad para decidir sobre una pantalla: todas
+ * las carpetas y, si la pantalla es de un escrito, ese escrito (null si no existe).
+ */
+export const useDatosGuardPrivado = (
+	idEscrito: string | undefined,
+): { carpetas: CarpetaLocal[]; escrito: EscritoLocal | null } | undefined =>
+	useLiveQuery(async () => {
+		const carpetas = await carpetasDb.todas();
+		if (!idEscrito) return { carpetas, escrito: null };
+		const escrito = /^\d+$/.test(idEscrito)
+			? await escritosDb.porServerId(Number(idEscrito))
+			: await escritosDb.porClientId(idEscrito);
+		return { carpetas, escrito: escrito ?? null };
+	}, [idEscrito]);
 
 /** Un escrito por su clientId (GUID) o su id de servidor. */
 export const useEscrito = (idOClientId: string | undefined): EscritoDTO | undefined | null =>

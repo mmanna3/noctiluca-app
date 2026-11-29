@@ -1,3 +1,4 @@
+import GuardSesionPrivada from "@/components/guard-sesion-privada";
 import IndicadorSync from "@/components/indicador-sync";
 import { RequiereAutenticacion } from "@/components/requiere-autenticacion";
 import { iniciarNotificacionesHabitos } from "@/notificaciones/notificaciones";
@@ -46,6 +47,14 @@ export default function AppLayout() {
 									paddingHorizontal: esWeb ? 0 : MARGEN_LATERAL,
 								},
 							}}
+							screenLayout={({ route, children }) => (
+								<GuardSesionPrivada
+									nombre={route.name}
+									params={route.params as Record<string, string | undefined> | undefined}
+								>
+									{children}
+								</GuardSesionPrivada>
+							)}
 						/>
 					</View>
 				</View>

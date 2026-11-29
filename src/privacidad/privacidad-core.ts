@@ -9,63 +9,89 @@ export type MotivoSesionPrivada =
 
 export const DURACION_SESION_PRIVADA_MS = 5 * 60 * 1000;
 
-const esRaiz = (c: CarpetaLocal): boolean =>
-	c.carpetaPadreId === undefined || c.carpetaPadreId === null;
-
-export const carpetaPorServerId = (
+/**
+ * Busca una carpeta por el id que usan las rutas y los DTOs: puede ser el id de
+ * servidor (numérico) o el clientId (carpetas creadas offline que todavía no
+ * subieron). Los ids vacíos o 0 no matchean nada.
+ */
+export const buscarCarpeta = (
 	carpetas: CarpetaLocal[],
-	serverId: number | string | undefined,
+	id: number | string | undefined | null,
 ): CarpetaLocal | null => {
-	if (serverId === undefined || serverId === null || serverId === "") return null;
-	const id = Number(serverId);
-	if (!id) return null;
-	return carpetas.find((c) => c.serverId === id) ?? null;
+	if (id === undefined || id === null || id === "" || id === 0) return null;
+	const texto = String(id);
+	if (/^\d+$/.test(texto)) {
+		const porServer = carpetas.find((c) => c.serverId === Number(texto));
+		if (porServer) return porServer;
+	}
+	return carpetas.find((c) => c.clientId === texto) ?? null;
 };
 
-/** Sube la jerarquía hasta la carpeta raíz. */
+const padreDe = (c: CarpetaLocal, carpetas: CarpetaLocal[]): CarpetaLocal | null =>
+	buscarCarpeta(carpetas, c.carpetaPadreId) ?? buscarCarpeta(carpetas, c.carpetaPadreClientId);
+
+/**
+ * La carpeta y todos sus ancestros, de la carpeta hacia la raíz. Corta si
+ * encuentra un ciclo (no debería pasar, pero los datos vienen de afuera).
+ */
+const cadenaHastaLaRaiz = (carpeta: CarpetaLocal, carpetas: CarpetaLocal[]): CarpetaLocal[] => {
+	const cadena: CarpetaLocal[] = [];
+	const vistas = new Set<string>();
+	let actual: CarpetaLocal | null = carpeta;
+	while (actual && !vistas.has(actual.clientId)) {
+		vistas.add(actual.clientId);
+		cadena.push(actual);
+		actual = padreDe(actual, carpetas);
+	}
+	return cadena;
+};
+
+/** Sube la jerarquía (a cualquier profundidad) hasta la carpeta raíz. */
 export const carpetaRaizDe = (
 	carpetaId: number | string | undefined,
 	carpetas: CarpetaLocal[],
 ): CarpetaLocal | null => {
-	const carpeta = carpetaPorServerId(carpetas, carpetaId);
+	const carpeta = buscarCarpeta(carpetas, carpetaId);
 	if (!carpeta) return null;
-	if (esRaiz(carpeta)) return carpeta;
-
-	const padre = carpetaPorServerId(carpetas, carpeta.carpetaPadreId);
-	if (!padre) return carpeta;
-	return esRaiz(padre) ? padre : null;
+	const cadena = cadenaHastaLaRaiz(carpeta, carpetas);
+	return cadena[cadena.length - 1];
 };
 
+/**
+ * Una carpeta es privada si ella o cualquiera de sus ancestros lo es. Normalmente
+ * la marca está en la raíz, pero mirar toda la cadena no deja huecos si algún
+ * día se marca una subcarpeta.
+ */
 export const esCarpetaPrivada = (
 	carpetaId: number | string | undefined,
 	carpetas: CarpetaLocal[],
 ): boolean => {
-	const raiz = carpetaRaizDe(carpetaId, carpetas);
-	return raiz?.requiereAutenticacion === true;
+	const carpeta = buscarCarpeta(carpetas, carpetaId);
+	if (!carpeta) return false;
+	return cadenaHastaLaRaiz(carpeta, carpetas).some((c) => c.requiereAutenticacion === true);
 };
 
+/**
+ * Mira tanto `carpetaId` como `carpetaClientId`: un escrito creado offline tiene
+ * `carpetaId` vacío (o 0 en el DTO) y solo el clientId de su carpeta.
+ */
 export const escritoEsPrivado = (
 	escrito: EscritoLocal | EscritoDTO,
 	carpetas: CarpetaLocal[],
-): boolean => {
-	const carpetaId =
-		"carpetaId" in escrito && escrito.carpetaId !== undefined
-			? escrito.carpetaId
-			: undefined;
-	if (carpetaId !== undefined) return esCarpetaPrivada(carpetaId, carpetas);
+): boolean =>
+	esCarpetaPrivada(escrito.carpetaId, carpetas) ||
+	esCarpetaPrivada(escrito.carpetaClientId, carpetas);
 
-	const clientId =
-		"carpetaClientId" in escrito ? escrito.carpetaClientId : undefined;
-	if (!clientId) return false;
-	const carpeta = carpetas.find((c) => c.clientId === clientId);
-	if (!carpeta?.serverId) return false;
-	return esCarpetaPrivada(carpeta.serverId, carpetas);
-};
-
+/**
+ * Decide si la ruta necesita la sesión privada. `escrito` es el de la ruta, si
+ * hay uno: se mira aparte porque el `carpetaId` de la URL lo pone quien navega
+ * (`/1/escritos/ver/<escrito de una carpeta privada>` no tiene que pasar).
+ */
 export const evaluarDestinoPrivado = (
 	pathname: string,
 	params: Record<string, string | undefined>,
 	carpetas: CarpetaLocal[],
+	escrito?: EscritoLocal | EscritoDTO | null,
 ): MotivoSesionPrivada | null => {
 	const ruta = pathname.replace(/\/+$/, "") || "/";
 
@@ -75,8 +101,41 @@ export const evaluarDestinoPrivado = (
 
 	const carpetaId = params.carpetaId;
 	if (carpetaId && esCarpetaPrivada(carpetaId, carpetas)) return "carpeta_privada";
+	if (escrito && escritoEsPrivado(escrito, carpetas)) return "carpeta_privada";
 
 	return null;
+};
+
+/**
+ * Arma la ruta de una pantalla del Stack a partir de su nombre de archivo
+ * (`[carpetaId]/escritos/ver/[id]`) y sus parámetros: `/2/escritos/ver/abc`.
+ */
+export const rutaDePantalla = (
+	nombre: string,
+	params: Record<string, string | undefined> | undefined,
+): string => {
+	const conParams = nombre
+		.replace(/\[([^\]]+)\]/g, (_, clave: string) => params?.[clave] ?? "")
+		.replace(/(^|\/)index$/, "");
+	return `/${conParams}`.replace(/\/+$/, "") || "/";
+};
+
+/**
+ * Pantallas que pueden necesitar la sesión privada. Las demás (pestañas,
+ * hábitos, objetivos…) ni siquiera consultan la base para decidir.
+ */
+export const pantallaPuedeSerPrivada = (
+	nombre: string,
+	params: Record<string, string | undefined> | undefined,
+): boolean => {
+	const ruta = rutaDePantalla(nombre, params);
+	return (
+		!!params?.carpetaId ||
+		ruta === "/modo-lectura" ||
+		ruta === "/carpetas-privadas" ||
+		ruta === "/papelera" ||
+		ruta.startsWith("/papelera/")
+	);
 };
 
 export const filtrarEscritosPublicos = <T extends EscritoLocal | EscritoDTO>(
