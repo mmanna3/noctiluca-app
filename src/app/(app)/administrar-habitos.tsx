@@ -12,6 +12,7 @@ import useNavegacion from "@/use-navegacion";
 import AjustesNotificaciones from "@/pantallas/habitos/ajustes-notificaciones";
 import { esHabitoNumerico, MAX_HABITOS_ACTIVOS } from "@/pantallas/habitos/utilidades-habitos";
 import { validarHabito } from "@/utils/validar-habito";
+import { pedirSync } from "@/sync/pedir-sync";
 import { useState } from "react";
 import { FlatList, Switch, TouchableOpacity, View } from "react-native";
 import { Text, TextInput } from "@/components/ui/texto";
@@ -55,6 +56,8 @@ function FormularioHabito({ habitoInicial, onCancelar, onGuardado }: FormularioP
 		mensajeDeExito: esEdicion ? "Hábito actualizado" : "Hábito creado",
 		antesDeMensajeExito: onGuardado,
 		invalidarQueries: clavesHabitos,
+		// El tracker del inicio lee la base local: traer el cambio ya, no en el próximo sync.
+		despuesDeExito: pedirSync,
 	});
 
 	const submit = () => {
@@ -143,6 +146,8 @@ export default function AdministrarHabitos() {
 		fn: (id: number) => api.habitoDELETE(id),
 		mensajeDeExito: "Hábito eliminado",
 		invalidarQueries: clavesHabitos,
+		// El tracker del inicio lee la base local: traer el cambio ya, no en el próximo sync.
+		despuesDeExito: pedirSync,
 	});
 
 	const { mutate: desactivar } = useApiMutation({
@@ -158,6 +163,8 @@ export default function AdministrarHabitos() {
 		},
 		mensajeDeExito: "Hábito desactivado",
 		invalidarQueries: clavesHabitos,
+		// El tracker del inicio lee la base local: traer el cambio ya, no en el próximo sync.
+		despuesDeExito: pedirSync,
 	});
 
 	const alGuardar = () => {
