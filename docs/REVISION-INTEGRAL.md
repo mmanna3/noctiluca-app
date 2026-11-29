@@ -114,9 +114,9 @@ Commits chicos sobre `b7bfa92`, cada uno con `tsc`, `lint` y `jest` en verde:
 | `a07b720` | **buscar:** foco al abrir. |
 | `80f745f` | **hábitos:** al guardar en administrar, se pide un sync para que el inicio lo muestre. |
 | `1712e6f` | `CLAUDE.md` de la app al día. |
-| (siguiente) | **login:** con el servidor caído o un 5xx decía "Usuario o contraseña incorrectos"; ahora "No se pudo conectar con el servidor". Solo 400/401/403 cuentan como contraseña incorrecta. Encontrado al probar en el iPhone. |
-| (siguiente) | **accesibilidad:** `Boton` acepta `accessibilityLabel` y tiene rol de botón; etiquetas en menú, buscar, volver, al tacho y eliminar para siempre. |
-| (siguiente) | **e2e iPhone:** 9 flujos de Maestro, backend falso con estado y `correr.sh` en `.maestro/`. |
+| `a7c3f54` | **login:** con el servidor caído o un 5xx decía "Usuario o contraseña incorrectos"; ahora "No se pudo conectar con el servidor". Solo 400/401/403 cuentan como contraseña incorrecta. Encontrado al probar en el iPhone. |
+| `a91c2ed` | **accesibilidad:** `Boton` acepta `accessibilityLabel` y tiene rol de botón; etiquetas en menú, buscar, volver, al tacho y eliminar para siempre. |
+| `60658c4` | **e2e iPhone:** 9 flujos de Maestro, backend falso con estado y `correr.sh` en `.maestro/`. |
 
 Verificado en la web: login nuevo con Enter (los datos aparecen sin recargar), tacho → restaurar, "+ subcarpeta" con Enter, dos objetivos seguidos con Enter, inicio a 390px, nombre largo, edición con el backend caído y subida automática al volver, crear un hábito dispara el sync.
 
