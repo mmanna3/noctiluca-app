@@ -12,6 +12,7 @@ import {
 	historicoObjetivosDesde,
 	listaObjetivosDesde,
 	listaObjetivosPorIdDesde,
+	papeleraDesde,
 	SemanaObjetivoFutura,
 	semanasObjetivosFuturasDesde,
 	TrackerHabitoView,
@@ -42,6 +43,13 @@ export const useCarpeta = (idOClientId: number | string | undefined): CarpetaDTO
 		const [carpetas, escritos] = await Promise.all([carpetasDb.todas(), escritosDb.todos()]);
 		return carpetaDesde(idOClientId, carpetas, escritos);
 	}, [idOClientId]);
+
+/** Escritos en el tacho, más recientes primero, con el título de la carpeta de donde salieron. */
+export const usePapelera = (): EscritoDTO[] | undefined =>
+	useLiveQuery(async () => {
+		const [carpetas, escritos] = await Promise.all([carpetasDb.todas(), escritosDb.todos()]);
+		return papeleraDesde(carpetas, escritos);
+	}, []);
 
 /** Todas las carpetas locales (crudas), para evaluar accesos a carpetas privadas. */
 export const useTodasLasCarpetasLocal = (): CarpetaLocal[] | undefined =>
@@ -89,9 +97,12 @@ export const useEscrito = (idOClientId: string | undefined): EscritoDTO | undefi
 			? await escritosDb.porServerId(Number(idOClientId))
 			: await escritosDb.porClientId(idOClientId);
 		if (!escrito) return null;
-		const carpetaTitulo = escrito.carpetaClientId
-			? (await carpetasDb.porClientId(escrito.carpetaClientId))?.titulo
-			: undefined;
+		const carpeta = escrito.carpetaClientId
+			? await carpetasDb.porClientId(escrito.carpetaClientId)
+			: escrito.carpetaId !== undefined
+				? await carpetasDb.porServerId(escrito.carpetaId)
+				: undefined;
+		const carpetaTitulo = carpeta?.titulo;
 		return aEscritoDTO(escrito, carpetaTitulo);
 	}, [idOClientId]);
 
