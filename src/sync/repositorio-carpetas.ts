@@ -3,7 +3,6 @@ import { nuevoId } from "./ids";
 import { compactar } from "./outbox";
 import { sincronizarPronto } from "./sync-engine";
 import { CarpetaLocal } from "./tipos";
-import { buscarCarpetaOtros, TITULO_CARPETA_OTROS } from "@/utils/carpeta-otros";
 
 /** Payload de upsert de carpeta que espera el backend (CarpetaSyncPayload). */
 const payloadDeCarpeta = (c: CarpetaLocal, carpetaPadreClientId?: string) => ({
@@ -69,28 +68,6 @@ export const crearCarpetaLocal = async (params: {
 
 	void sincronizarPronto();
 	return clientId;
-};
-
-let creandoOtros: Promise<CarpetaLocal> | null = null;
-
-/**
- * Devuelve la carpeta "otros" (la de los escritos sin catalogar), creándola
- * offline si todavía no existe. Serializa las llamadas para no crear dos.
- */
-export const obtenerOCrearCarpetaOtros = async (): Promise<CarpetaLocal> => {
-	const existente = buscarCarpetaOtros(await carpetasDb.todas());
-	if (existente) return existente;
-	if (!creandoOtros) {
-		creandoOtros = (async () => {
-			const clientId = await crearCarpetaLocal({ titulo: TITULO_CARPETA_OTROS });
-			const creada = await carpetasDb.porClientId(clientId);
-			if (!creada) throw new Error("No se pudo crear la carpeta 'otros'");
-			return creada;
-		})().finally(() => {
-			creandoOtros = null;
-		});
-	}
-	return creandoOtros;
 };
 
 /** Borra una carpeta (y limpia localmente sus descendientes), offline-first. */

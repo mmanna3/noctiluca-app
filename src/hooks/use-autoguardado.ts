@@ -8,6 +8,8 @@ interface EscritoEditable {
 	clientId: string;
 	titulo?: string;
 	cuerpo?: string;
+	carpetaClientId?: string;
+	carpetaId?: number;
 }
 
 /**
@@ -28,10 +30,10 @@ export const useAutoguardado = (escrito: EscritoEditable | undefined, titulo: st
 			clientId: escrito.clientId,
 			titulo,
 			cuerpo,
-			// Sin carpeta: el autoguardado conserva la que tenga el escrito en la base
-			// local, así no deshace un "mover a otra carpeta" hecho mientras se edita.
+			carpetaClientId: escrito.carpetaClientId,
+			carpetaId: escrito.carpetaId,
 		});
-	}, [escrito?.clientId, titulo, cuerpo]);
+	}, [escrito?.clientId, escrito?.carpetaClientId, escrito?.carpetaId, titulo, cuerpo]);
 
 	const guardarRef = useRef(guardar);
 	useEffect(() => {
