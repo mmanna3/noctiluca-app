@@ -1,0 +1,32 @@
+appId: com.mmanna3.noctiluca
+name: "sync: con el backend caído no dice 'Sincronizado' y reintenta solo"
+---
+- runFlow: ../comun/entrar.yaml
+- extendedWaitUntil:
+    visible: "Estado de sincronización: Sincronizado ✓. Tocá para sincronizar."
+    timeout: 15000
+- runScript:
+    file: ../scripts/backend.js
+    env:
+      ACCION: caer
+- tapOn: "Escribir algo nuevo"
+- tapOn: "Título (opcional)"
+- inputText: "Escrito offline"
+- tapOn: "Escribí lo que quieras…"
+- inputText: "escrito con el backend caído"
+- tapOn: ".*guardar"
+- extendedWaitUntil:
+    visible: "Estado de sincronización: Error al sincronizar. Tocá para sincronizar."
+    timeout: 15000
+- assertNotVisible: "Estado de sincronización: Sincronizado ✓. Tocá para sincronizar."
+- runScript:
+    file: ../scripts/backend.js
+    env:
+      ACCION: levantar
+# Sin tocar nada: el reintento automático (15 s la primera vez) lo sube.
+- extendedWaitUntil:
+    visible: "Estado de sincronización: Sincronizado ✓. Tocá para sincronizar."
+    timeout: 40000
+- runScript:
+    file: ../scripts/backend.js
+- assertTrue: ${output.backend.escritos.some(function (e) { return e.titulo === "Escrito offline" })}

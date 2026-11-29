@@ -1,0 +1,14 @@
+appId: com.mmanna3.noctiluca
+name: "objetivos: agregar con Enter y el campo sigue listo para el siguiente"
+---
+- runFlow: ../comun/entrar.yaml
+- tapOn: "objetivos, tab, 2 of 2"
+- tapOn: "Agregar objetivo…"
+- inputText: "objetivo uno"
+- pressKey: Enter
+- inputText: "objetivo dos"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "objetivo dos"
+    timeout: 10000
+- assertVisible: "objetivo uno"

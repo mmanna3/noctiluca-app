@@ -1,0 +1,28 @@
+appId: com.mmanna3.noctiluca
+name: "login: con el servidor caído no dice 'contraseña incorrecta'"
+---
+- runScript:
+    file: ../scripts/backend.js
+    env:
+      ACCION: caer
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- extendedWaitUntil:
+    visible: "Contraseña"
+    timeout: 30000
+- tapOn: "Contraseña"
+- inputText: "cualquiera"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "No se pudo conectar con el servidor.*"
+    timeout: 15000
+- assertNotVisible: "Usuario o contraseña incorrectos"
+- runScript:
+    file: ../scripts/backend.js
+    env:
+      ACCION: levantar
+- tapOn: "Entrar"
+- extendedWaitUntil:
+    visible: "diario, 4 escritos"
+    timeout: 30000

@@ -1,0 +1,27 @@
+appId: com.mmanna3.noctiluca
+name: "carpetas: crear con Enter y crear una subcarpeta"
+---
+- runFlow: ../comun/entrar.yaml
+- tapOn: "menú"
+- tapOn: ".*Nueva carpeta"
+- tapOn: "Nombre de la carpeta"
+- inputText: "maestro"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "Carpeta 'maestro' creada"
+    timeout: 10000
+# Vuelve al menú, de donde vino.
+- tapOn: "volver"
+# Es la última de la lista: se baja hasta el fondo para que no quede tapada por las pestañas.
+- scrollUntilVisible:
+    element: "maestro, 0 escritos"
+- scroll
+- tapOn: "maestro, 0 escritos"
+- tapOn: "+ subcarpeta"
+- tapOn: "Nombre de la subcarpeta"
+- inputText: "sub"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "Subcarpeta 'sub' creada"
+    timeout: 10000
+- assertVisible: "sub, 0 escritos"

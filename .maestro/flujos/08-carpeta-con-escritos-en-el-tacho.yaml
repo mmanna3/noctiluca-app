@@ -1,0 +1,39 @@
+appId: com.mmanna3.noctiluca
+name: "carpetas: una carpeta 'vacía' con escritos en el tacho no se borra"
+---
+- runFlow: ../comun/entrar.yaml
+- tapOn: "menú"
+- tapOn: ".*Nueva carpeta"
+- tapOn: "Nombre de la carpeta"
+- inputText: "con tacho"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "Carpeta 'con tacho' creada"
+    timeout: 10000
+- tapOn: "volver"
+- scrollUntilVisible:
+    element: "con tacho, 0 escritos"
+- scroll
+- tapOn: "con tacho, 0 escritos"
+- tapOn: "Escribir algo nuevo en /con tacho"
+- tapOn: "Título (opcional)"
+- inputText: "va al tacho"
+- tapOn: ".*guardar"
+- extendedWaitUntil:
+    visible: "Guardado en /con tacho"
+    timeout: 10000
+- tapOn: ".*va al tacho.*"
+- tapOn: "al tacho"
+- extendedWaitUntil:
+    visible: "No hay escritos en esta carpeta."
+    timeout: 10000
+- tapOn: "¿Eliminar carpeta?"
+- extendedWaitUntil:
+    visible: "Tiene 1 escrito en el tacho"
+    timeout: 10000
+# Sigue ahí: el escrito del tacho no se perdió.
+- assertVisible: ".*/con tacho"
+- runScript:
+    file: ../scripts/backend.js
+- assertTrue: ${output.backend.escritos.some(function (e) { return e.titulo === "va al tacho" && e.papelera })}
+- assertTrue: ${output.backend.carpetas.indexOf("con tacho") >= 0}

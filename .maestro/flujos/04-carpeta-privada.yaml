@@ -1,0 +1,28 @@
+appId: com.mmanna3.noctiluca
+name: "carpeta privada: la contraseña se envía con Enter"
+---
+- runFlow: ../comun/entrar.yaml
+# Entrar con la contraseña deja las privadas abiertas 5 minutos (en memoria):
+# al reabrir la app se vuelven a cerrar.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "diario, 4 escritos"
+    timeout: 30000
+- scrollUntilVisible:
+    element: ".*privado, 1 escrito"
+    centerElement: true
+- tapOn: ".*privado, 1 escrito"
+- tapOn: "Contraseña"
+- inputText: "mal"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: ".*ncorrecta.*"
+    timeout: 10000
+- tapOn: "Contraseña"
+- eraseText
+- inputText: "buena"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: ".*Secreto.*"
+    timeout: 10000

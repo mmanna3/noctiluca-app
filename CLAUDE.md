@@ -2,7 +2,7 @@
 
 App Expo (React Native) para escribir y pensar: carpetas y escritos, carpetas privadas, hábitos y objetivos (día, semana, mes, año, lustro). Compila para **iPhone** (distribución interna vía EAS) y **web** (export estático en EAS Hosting). Reemplazó a `noctiluca-fe`, que queda solo como referencia.
 
-Qué es la app, qué la hace distinta y qué hay que cuidar: `docs/REVISION-INTEGRAL.md`.
+Qué es la app, qué la hace distinta y qué hay que cuidar: `docs/REVISION-INTEGRAL.md`. Trabajo pendiente, listo para retomar: `docs/PROPUESTAS.md`.
 
 ## Comandos
 
@@ -56,6 +56,7 @@ targets/widget/ # Widgets de iOS (objetivos), con @bacons/apple-targets
 
 - Jest + Testing Library (`jest-expo`). La lógica pura va en `*-core.ts` / `utils/` y se testea directo.
 - Para el motor de sync y los repositorios: `jest.mock("../db")` usa la base en memoria de `src/sync/__mocks__/db.ts` (ver `sync-engine.test.ts`).
+- **iPhone (e2e)**: flujos de Maestro en `.maestro/flujos/` contra un backend falso con estado (`.maestro/backend-falso.mjs`). Cómo correrlos y trucos para escribirlos: `.maestro/README.md`. Sumar un flujo por cada cosa visible nueva.
 - Verificación visual en web: `../scripts/capturas-web/` (repo paraguas). Exportar **siempre con `--clear`** y con `EXPO_PUBLIC_API_URL` apuntando al backend falso, y revisar en el bundle que no apunte a producción.
 
 ## Backend
