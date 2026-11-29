@@ -1,5 +1,6 @@
 import { CarpetaDTO } from "@/api/clients";
 import { Boton } from "@/components/ui/botones";
+import BotonFlotante, { ESPACIO_BOTON_FLOTANTE } from "@/components/ui/boton-flotante";
 import Cuerpo from "@/components/ui/cuerpo";
 import Encabezado from "@/components/ui/encabezado";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
@@ -8,17 +9,20 @@ import useNavegacion from "@/use-navegacion";
 import HabitTrackerHome from "@/pantallas/habitos/habit-tracker-home";
 import { useCarpetasRaiz } from "@/sync/lecturas";
 import { esCarpetaObjetivos } from "@/utils/objetivos";
+import { esTituloOtros } from "@/utils/carpeta-otros";
 import { FlatList, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
+const esOtros = (c: CarpetaDTO): boolean => esTituloOtros(c.titulo) && !c.esSistema && !c.requiereAutenticacion;
+
 const subtituloCarpeta = (c: CarpetaDTO): string => {
 	const cantidad = c.cantidadDeEscritos ?? 0;
-	if (cantidad === 1) return "1 escrito";
-	return `${cantidad} escritos`;
+	const escritos = cantidad === 1 ? "1 escrito" : `${cantidad} escritos`;
+	return esOtros(c) ? `sin catalogar · ${escritos}` : escritos;
 };
 
 export default function Inicio() {
-	const { irAHabitos, irABuscarEscritos, verEscritosDeLaCarpeta } = useNavegacion();
+	const { irAHabitos, irABuscarEscritos, verEscritosDeLaCarpeta, irANuevoEscritoSinCarpeta } = useNavegacion();
 
 	const data = useCarpetasRaiz();
 
@@ -32,7 +36,10 @@ export default function Inicio() {
 
 	// La carpeta de sistema "objetivos" (y sus subcarpetas día/semana/mes) ahora
 	// se muestran en sus propias tabs; no tiene sentido repetirla acá.
-	const carpetasRaiz = data.filter((c) => !esCarpetaObjetivos(c.propositoCarpeta));
+	// "otros" (lo sin catalogar) va primera, para que se note lo que falta ordenar.
+	const carpetasRaiz = data
+		.filter((c) => !esCarpetaObjetivos(c.propositoCarpeta))
+		.sort((a, b) => Number(esOtros(b)) - Number(esOtros(a)));
 
 	return (
 		<View className="flex-1">
@@ -48,6 +55,7 @@ export default function Inicio() {
 				<HabitTrackerHome onVerTodos={irAHabitos} />
 				<FlatList
 					data={carpetasRaiz}
+					contentContainerStyle={{ paddingBottom: ESPACIO_BOTON_FLOTANTE }}
 					keyExtractor={(item) => String(item.id ?? item.clientId ?? item.titulo)}
 					renderItem={({ item }) => (
 						<ListaItem
@@ -67,6 +75,7 @@ export default function Inicio() {
 					)}
 				/>
 			</Cuerpo>
+			<BotonFlotante onClick={irANuevoEscritoSinCarpeta} accessibilityLabel="Escribir algo nuevo" />
 		</View>
 	);
 }

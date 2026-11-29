@@ -5,7 +5,10 @@ import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { useAutoguardado } from "@/hooks/use-autoguardado";
 import useNavegacion from "@/use-navegacion";
 import { useEscrito } from "@/sync/lecturas";
-import { cambiarPapeleraLocal } from "@/sync/repositorio-escritos";
+import { cambiarPapeleraLocal, moverEscritoLocal } from "@/sync/repositorio-escritos";
+import { obtenerOCrearCarpetaOtros } from "@/sync/repositorio-carpetas";
+import SelectorCarpeta from "@/components/selector-carpeta";
+import { CarpetaLocal } from "@/sync/tipos";
 import { useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { Text, TextInput } from "@/components/ui/texto";
@@ -35,8 +38,6 @@ export default function VerEscrito() {
 				clientId: data.clientId,
 				titulo: data.titulo ?? "",
 				cuerpo: data.cuerpo ?? "",
-				carpetaClientId: data.carpetaClientId,
-				carpetaId: data.carpetaId,
 			}
 			: undefined,
 		titulo,
@@ -46,6 +47,14 @@ export default function VerEscrito() {
 	const volver = () => {
 		void flush();
 		volverAEscritosHome();
+	};
+
+	const moverA = async (carpeta: CarpetaLocal | undefined) => {
+		if (!data?.clientId) return;
+		await flush();
+		const destino = carpeta ?? (await obtenerOCrearCarpetaOtros());
+		await moverEscritoLocal(data.clientId, destino);
+		Toast.show({ type: "success", text1: `Movido a /${destino.titulo}` });
 	};
 
 	const eliminarYVolver = async () => {
@@ -83,13 +92,21 @@ export default function VerEscrito() {
 				<Boton soloBorde onClick={volver}>
 					<Ionicons name="chevron-back" size={16} color="#0f172a" />
 				</Boton>
-				<Boton sinBorde onClick={eliminarYVolver} disabled={eliminando}>
-					{eliminando ? (
-						<LoadingSpinner />
-					) : (
-						<Ionicons name="trash-outline" size={20} color="#94a3b8" />
-					)}
-				</Boton>
+				<View className="flex-row items-center gap-1 shrink ml-3">
+					<SelectorCarpeta
+						carpetaClientId={data.carpetaClientId}
+						carpetaId={data.carpetaId || undefined}
+						onElegir={(carpeta) => void moverA(carpeta)}
+						disabled={eliminando || data.estaEnPapelera === true}
+					/>
+					<Boton sinBorde onClick={eliminarYVolver} disabled={eliminando}>
+						{eliminando ? (
+							<LoadingSpinner />
+						) : (
+							<Ionicons name="trash-outline" size={20} color="#94a3b8" />
+						)}
+					</Boton>
+				</View>
 			</Encabezado>
 			<Cuerpo className="flex-1">
 				<TextInput

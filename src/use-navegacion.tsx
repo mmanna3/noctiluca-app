@@ -55,6 +55,7 @@ const useNavegacion = () => {
 			const idCarpeta = carpetaIdDestino ?? carpetaId;
 			router.push(`/${idCarpeta}/nuevo`);
 		},
+		irANuevoEscritoSinCarpeta: () => router.push("/nuevo"),
 		irACarpeta: (cId: number | string) => router.push(`/${cId}/escritos`),
 		irANuevaCarpeta: () => router.push("/nueva-carpeta"),
 		irANuevaSubcarpeta: () => router.push(`/${carpetaId}/nueva-subcarpeta`),

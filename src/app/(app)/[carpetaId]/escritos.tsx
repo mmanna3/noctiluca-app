@@ -1,5 +1,6 @@
 import { CarpetaDTO } from "@/api/clients";
-import { Boton, BotonIcono } from "@/components/ui/botones";
+import { Boton } from "@/components/ui/botones";
+import BotonFlotante, { ESPACIO_BOTON_FLOTANTE } from "@/components/ui/boton-flotante";
 import Cuerpo from "@/components/ui/cuerpo";
 import Encabezado from "@/components/ui/encabezado";
 import ListaItem from "@/components/ui/lista-item";
@@ -57,9 +58,6 @@ export default function VerCarpeta() {
 					<Ionicons name="chevron-back" size={16} color="#0f172a" />
 					/{data?.titulo ?? ""}
 				</Boton>
-				<BotonIcono onClick={() => irANuevoEscrito(data?.id ?? carpetaId)}>
-					<Ionicons name="add" size={28} color="white" />
-				</BotonIcono>
 			</Encabezado>
 			<Cuerpo className="flex-1">
 				{estaVacia ? (
@@ -73,6 +71,7 @@ export default function VerCarpeta() {
 					</View>
 				) : (
 					<FlatList
+						contentContainerStyle={{ paddingBottom: ESPACIO_BOTON_FLOTANTE }}
 						data={[
 							...(tieneSubcarpetas ? (data?.subCarpetas ?? []) as CarpetaDTO[] : []).map(
 								(c) => ({ tipo: "carpeta" as const, item: c }),
@@ -111,6 +110,10 @@ export default function VerCarpeta() {
 					/>
 				)}
 			</Cuerpo>
+			<BotonFlotante
+				onClick={() => irANuevoEscrito(data?.id ?? carpetaId)}
+				accessibilityLabel={`Escribir algo nuevo en /${data?.titulo ?? ""}`}
+			/>
 		</View>
 	);
 }
