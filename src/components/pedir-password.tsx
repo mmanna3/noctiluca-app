@@ -54,23 +54,36 @@ const PedirPassword = ({ motivo, onDesbloqueado, compacto = false }: Props) => {
 	};
 
 	const handleSubmit = async () => {
+		if (isLoading) return;
+		if (!password) {
+			setError("Escribí la contraseña");
+			return;
+		}
 		setError("");
 		setIsLoading(true);
 
 		try {
 			const estado = await NetInfo.fetch();
-			const online = estado.isConnected ?? false;
 			const puedeValidarOffline = !!verificadorOffline;
 			const userId = userName ?? "mana";
 
-			if (online) {
-				const dto = new ValidarPasswordDTO({ password });
-				const response = await api.validarPassword(dto);
-				if (response.exito) {
+			// "Conectado" no garantiza llegar al backend (wifi sin internet, backend
+			// caído): si la validación online falla por red, se intenta offline.
+			let respuestaOnline: { exito?: boolean; error?: string } | undefined;
+			if (estado.isConnected ?? false) {
+				try {
+					respuestaOnline = await api.validarPassword(new ValidarPasswordDTO({ password }));
+				} catch (errorRed) {
+					if (!puedeValidarOffline) throw errorRed;
+				}
+			}
+
+			if (respuestaOnline) {
+				if (respuestaOnline.exito) {
 					await registrarSesionTrasPassword(password, userId);
 					onDesbloqueado?.();
 				} else {
-					setError(response.error ?? "Contraseña incorrecta");
+					setError(respuestaOnline.error ?? "Contraseña incorrecta");
 				}
 			} else if (puedeValidarOffline) {
 				const valido = await validarOffline(password, userId);
@@ -122,6 +135,8 @@ const PedirPassword = ({ motivo, onDesbloqueado, compacto = false }: Props) => {
 							placeholder="Contraseña"
 							required
 							disabled={isLoading}
+							autoFocus={!usarFaceId}
+							onSubmit={() => void handleSubmit()}
 						/>
 
 						{error !== "" && (
