@@ -5,6 +5,8 @@ import { EstadoGuardado } from "./tipos";
 interface EstadoSyncState {
 	estado: EstadoGuardado;
 	pendientes: number;
+	/** Operaciones que fallaron 5 veces: no se reintentan solas y no deben pasar desapercibidas. */
+	muertas: number;
 	online: boolean;
 	sincronizando: boolean;
 	syncInicialCompleto: boolean;
@@ -12,6 +14,7 @@ interface EstadoSyncState {
 	ultimoError?: string;
 	setEstado: (estado: EstadoGuardado) => void;
 	setPendientes: (pendientes: number) => void;
+	setMuertas: (muertas: number) => void;
 	setOnline: (online: boolean) => void;
 	setSincronizando: (sincronizando: boolean) => void;
 	setSyncInicialCompleto: (completo: boolean) => void;
@@ -23,12 +26,14 @@ interface EstadoSyncState {
 export const useEstadoSync = create<EstadoSyncState>((set) => ({
 	estado: "guardando",
 	pendientes: 0,
+	muertas: 0,
 	online: true,
 	sincronizando: false,
 	syncInicialCompleto: false,
 	solicitudesActivas: 0,
 	setEstado: (estado) => set({ estado }),
 	setPendientes: (pendientes) => set({ pendientes }),
+	setMuertas: (muertas) => set({ muertas }),
 	setOnline: (online) => set({ online }),
 	setSincronizando: (sincronizando) => set({ sincronizando }),
 	setSyncInicialCompleto: (syncInicialCompleto) => set({ syncInicialCompleto }),
@@ -45,9 +50,10 @@ export const recalcularEstado = (pendientes: number, online: boolean): EstadoGua
 
 /** Relee el outbox y actualiza el contador/estado visible. */
 export const refrescarPendientes = async (): Promise<void> => {
-	const total = await outboxDb.contarActivas();
+	const [total, muertas] = await Promise.all([outboxDb.contarActivas(), outboxDb.contarMuertas()]);
 	const store = useEstadoSync.getState();
 	store.setPendientes(total);
+	store.setMuertas(muertas);
 	if (!store.syncInicialCompleto) return;
 	if (store.estado !== "error" || total === 0) store.setEstado(recalcularEstado(total, store.online));
 };

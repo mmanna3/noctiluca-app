@@ -44,17 +44,24 @@ export default function Inicio() {
 	return (
 		<View className="flex-1">
 			<Encabezado>
-				<Boton soloBorde onClick={irAHabitos}>
+				<Boton soloBorde onClick={irAHabitos} accessibilityLabel="menú">
 					/
 				</Boton>
-				<Boton soloBorde onClick={irABuscarEscritos}>
+				<Boton soloBorde onClick={irABuscarEscritos} accessibilityLabel="buscar">
 					<Ionicons name="search-outline" size={20} color="#0f172a" />
 				</Boton>
 			</Encabezado>
 			<Cuerpo className="flex-1">
-				<HabitTrackerHome onVerTodos={irAHabitos} />
+				{/*
+				 * El tracker va como encabezado de la lista (y no arriba de ella) para que
+				 * scrollee toda la pantalla: si no, en el iPhone ocupaba media pantalla fija
+				 * y las carpetas quedaban en un scroll interno de tres filas.
+				 */}
 				<FlatList
 					data={carpetasRaiz}
+					ListHeaderComponent={<HabitTrackerHome onVerTodos={irAHabitos} />}
+					keyboardShouldPersistTaps="handled"
+					automaticallyAdjustKeyboardInsets
 					contentContainerStyle={{ paddingBottom: ESPACIO_BOTON_FLOTANTE }}
 					keyExtractor={(item) => String(item.id ?? item.clientId ?? item.titulo)}
 					renderItem={({ item }) => (

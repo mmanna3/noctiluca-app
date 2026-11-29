@@ -3,8 +3,10 @@ import { SyncOpDTO, SyncPushDTO } from "@/api/clients";
 import { useAuth } from "@/hooks/use-auth";
 import NetInfo from "@react-native-community/netinfo";
 import { AppState } from "react-native";
+import Toast from "react-native-toast-message";
 import {
 	carpetasDb,
+	encolarOperacion,
 	escritosDb,
 	guardarCursor,
 	habitosDb,
@@ -18,11 +20,30 @@ import {
 } from "./db";
 import { recalcularEstado, refrescarPendientes, useEstadoSync } from "./estado-sync";
 import { fechaCalendarioDesdeApi } from "./fechas";
+import { nuevoId } from "./ids";
+import { compactar } from "./outbox";
 import { OperacionOutbox } from "./tipos";
 import { actualizarWidgetsObjetivos } from "./widgets-objetivos";
 
 let enEjecucion = false;
 let pendienteDeCorrer = false;
+
+/**
+ * Espera antes de reintentar solo tras un sync fallido: 15 s, 30 s, 1 min… hasta
+ * 5 min. Sin esto, si el backend se caía con la red "conectada", lo pendiente
+ * quedaba esperando a la próxima edición, a volver a la app o a tocar el indicador.
+ */
+export const retrasoReintentoMs = (fallosSeguidos: number): number =>
+	Math.min(15_000 * 2 ** Math.max(0, fallosSeguidos - 1), 5 * 60_000);
+
+let fallosSeguidos = 0;
+let timerReintento: ReturnType<typeof setTimeout> | undefined;
+
+const programarReintento = (): void => {
+	clearTimeout(timerReintento);
+	fallosSeguidos += 1;
+	timerReintento = setTimeout(() => void sincronizar(), retrasoReintentoMs(fallosSeguidos));
+};
 
 /** Encola una sincronización, coalesciendo llamadas mientras una está en curso. */
 export const sincronizarPronto = (): void => {
@@ -44,8 +65,11 @@ export const sincronizar = async (): Promise<void> => {
 	useEstadoSync.getState().setSincronizando(true);
 	let syncOk = false;
 	try {
-		await push();
-		await pull();
+		const { huboRechazos, escritosRechazados } = await push();
+		// Un rechazo deja lo local distinto del servidor, y la versión ganadora puede
+		// ser anterior al cursor: se trae todo de nuevo para quedar iguales.
+		await pull(huboRechazos);
+		await rescatarEscritosRechazados(escritosRechazados);
 		actualizarWidgetsObjetivos();
 		syncOk = true;
 		useEstadoSync.getState().setError(undefined);
@@ -56,11 +80,14 @@ export const sincronizar = async (): Promise<void> => {
 		enEjecucion = false;
 		useEstadoSync.getState().setSincronizando(false);
 		if (syncOk) {
+			fallosSeguidos = 0;
+			clearTimeout(timerReintento);
 			const store = useEstadoSync.getState();
 			store.setSyncInicialCompleto(true);
 			store.setEstado(recalcularEstado(store.pendientes, store.online));
 		}
 		await refrescarPendientes();
+		if (!syncOk && useAuth.getState().token) programarReintento();
 		if (pendienteDeCorrer) {
 			pendienteDeCorrer = false;
 			void sincronizar();
@@ -70,8 +97,8 @@ export const sincronizar = async (): Promise<void> => {
 
 const fechaCalendario = (d?: Date): string | undefined => (d ? fechaCalendarioDesdeApi(d) : undefined);
 
-const pull = async (): Promise<void> => {
-	const cursor = await leerCursor();
+const pull = async (completo = false): Promise<void> => {
+	const cursor = completo ? 0 : await leerCursor();
 	const res = await api.cambios(cursor);
 
 	for (const c of res.carpetas ?? []) {
@@ -131,8 +158,7 @@ const pull = async (): Promise<void> => {
 
 	for (const r of res.registrosHabito ?? []) {
 		if (!r.clientId || !r.habitoClientId) continue;
-		const registros = await registrosHabitoDb.todos();
-		const local = registros.find((x) => x.clientId === r.clientId);
+		const local = await registrosHabitoDb.porClientId(r.clientId);
 		if (local?.pendiente) continue;
 		await registrosHabitoDb.put({
 			clientId: r.clientId,
@@ -194,10 +220,26 @@ const pull = async (): Promise<void> => {
 	notificarCambio();
 };
 
-const push = async (): Promise<void> => {
+/** Lo que se sabe de un escrito local cuyo cambio el servidor rechazó por ser más viejo. */
+interface EscritoRechazado {
+	clientId: string;
+	titulo: string;
+	cuerpo: string;
+	carpetaClientId?: string;
+	carpetaId?: number;
+}
+
+interface ResultadoPush {
+	/** Hubo al menos un rechazo: lo local quedó desfasado y hay que traer todo de nuevo. */
+	huboRechazos: boolean;
+	escritosRechazados: EscritoRechazado[];
+}
+
+const push = async (): Promise<ResultadoPush> => {
+	const resultado: ResultadoPush = { huboRechazos: false, escritosRechazados: [] };
 	const todas = await outboxDb.todas();
 	const ops = todas.filter((o) => !o.muerta);
-	if (ops.length === 0) return;
+	if (ops.length === 0) return resultado;
 
 	const deviceId = await obtenerDeviceId();
 	const dto = new SyncPushDTO({
@@ -223,11 +265,26 @@ const push = async (): Promise<void> => {
 		if (!op) continue;
 
 		if (r.estado === "aplicado" || r.estado === "duplicado") {
+			// Primero se saca la operación confirmada: así `confirmarLocal` ve si
+			// quedó otra más nueva de la misma entidad (encolada durante el envío).
+			await outboxDb.delete(op.clientOpId);
 			await confirmarLocal(op, r.serverId, r.version);
-			await outboxDb.delete(op.clientOpId);
 		} else if (r.estado === "rechazado") {
-			await marcarNoPendiente(op);
+			resultado.huboRechazos = true;
 			await outboxDb.delete(op.clientOpId);
+			if (op.entityType === "escrito" && op.operation === "upsert") {
+				const local = await escritosDb.porClientId(op.clientEntityId);
+				if (local) {
+					resultado.escritosRechazados.push({
+						clientId: local.clientId,
+						titulo: local.titulo,
+						cuerpo: local.cuerpo ?? "",
+						carpetaClientId: local.carpetaClientId,
+						carpetaId: local.carpetaId,
+					});
+				}
+			}
+			await confirmarLocal(op, undefined, undefined);
 		} else {
 			const intentos = op.intentos + 1;
 			await outboxDb.put({ ...op, intentos, muerta: intentos >= 5 });
@@ -235,70 +292,104 @@ const push = async (): Promise<void> => {
 	}
 
 	notificarCambio();
+	return resultado;
 };
 
+/**
+ * Cómo leer y guardar cada tipo de entidad local, para confirmar operaciones
+ * sin repetir un `switch` por tabla.
+ */
+interface TablaSincronizable {
+	porClientId: (clientId: string) => Promise<{ serverId?: number; version: number; pendiente?: boolean } | undefined>;
+	put: (entidad: never) => Promise<void>;
+}
+
+const tablaDe = (entityType: OperacionOutbox["entityType"]): TablaSincronizable => {
+	switch (entityType) {
+	case "carpeta":
+		return carpetasDb as TablaSincronizable;
+	case "habito":
+		return habitosDb as TablaSincronizable;
+	case "registroHabito":
+		return registrosHabitoDb as TablaSincronizable;
+	case "itemObjetivo":
+		return itemsObjetivoDb as TablaSincronizable;
+	default:
+		return escritosDb as TablaSincronizable;
+	}
+};
+
+/**
+ * Después de que el servidor procesó una operación: guarda el id y la versión
+ * que devolvió y saca la marca de "pendiente".
+ *
+ * Si mientras viajaba la operación se encoló otra de la misma entidad (por
+ * ejemplo, se siguió escribiendo durante el envío), la entidad sigue pendiente:
+ * si no, el `pull` que viene después la pisaría con la versión del servidor,
+ * que es más vieja que lo que hay en pantalla. Además, esa operación siguiente
+ * pasa a partir de la versión recién confirmada, para que el servidor no la
+ * tome como un cambio concurrente (y la rechace si el reloj del teléfono
+ * atrasa respecto al del servidor).
+ */
 const confirmarLocal = async (op: OperacionOutbox, serverId?: number, version?: number): Promise<void> => {
-	switch (op.entityType) {
-	case "carpeta": {
-		const local = await carpetasDb.porClientId(op.clientEntityId);
-		if (!local) return;
-		await carpetasDb.put({ ...local, serverId: serverId ?? local.serverId, version: version ?? local.version, pendiente: false });
-		break;
+	const restantes = await outboxDb.porEntidad(op.clientEntityId);
+	if (version !== undefined) {
+		for (const siguiente of restantes) await outboxDb.put({ ...siguiente, baseVersion: version });
 	}
-	case "habito": {
-		const local = await habitosDb.porClientId(op.clientEntityId);
-		if (!local) return;
-		await habitosDb.put({ ...local, serverId: serverId ?? local.serverId, version: version ?? local.version, pendiente: false });
-		break;
-	}
-	case "registroHabito": {
-		const registros = await registrosHabitoDb.todos();
-		const local = registros.find((x) => x.clientId === op.clientEntityId);
-		if (!local) return;
-		await registrosHabitoDb.put({ ...local, serverId: serverId ?? local.serverId, version: version ?? local.version, pendiente: false });
-		break;
-	}
-	case "itemObjetivo": {
-		const local = await itemsObjetivoDb.porClientId(op.clientEntityId);
-		if (!local) return;
-		await itemsObjetivoDb.put({ ...local, serverId: serverId ?? local.serverId, version: version ?? local.version, pendiente: false });
-		break;
-	}
-	default: {
-		const local = await escritosDb.porClientId(op.clientEntityId);
-		if (!local) return;
-		await escritosDb.put({ ...local, serverId: serverId ?? local.serverId, version: version ?? local.version, pendiente: false });
-	}
-	}
+
+	const tabla = tablaDe(op.entityType);
+	const local = await tabla.porClientId(op.clientEntityId);
+	if (!local) return;
+	await tabla.put({
+		...local,
+		serverId: serverId ?? local.serverId,
+		version: version ?? local.version,
+		pendiente: restantes.length > 0,
+	} as never);
 };
 
-const marcarNoPendiente = async (op: OperacionOutbox): Promise<void> => {
-	switch (op.entityType) {
-	case "carpeta": {
-		const local = await carpetasDb.porClientId(op.clientEntityId);
-		if (local) await carpetasDb.put({ ...local, pendiente: false });
-		break;
-	}
-	case "habito": {
-		const local = await habitosDb.porClientId(op.clientEntityId);
-		if (local) await habitosDb.put({ ...local, pendiente: false });
-		break;
-	}
-	case "registroHabito": {
-		const registros = await registrosHabitoDb.todos();
-		const local = registros.find((x) => x.clientId === op.clientEntityId);
-		if (local) await registrosHabitoDb.put({ ...local, pendiente: false });
-		break;
-	}
-	case "itemObjetivo": {
-		const local = await itemsObjetivoDb.porClientId(op.clientEntityId);
-		if (local) await itemsObjetivoDb.put({ ...local, pendiente: false });
-		break;
-	}
-	default: {
-		const local = await escritosDb.porClientId(op.clientEntityId);
-		if (local) await escritosDb.put({ ...local, pendiente: false });
-	}
+/**
+ * Si el servidor rechazó un cambio de un escrito porque tenía uno más nuevo
+ * (otro dispositivo), el `pull` completo ya trajo la versión del servidor. Para
+ * no perder lo que se escribió acá, si el texto difiere se guarda como un
+ * escrito nuevo "(conflicto)" en la misma carpeta.
+ */
+const rescatarEscritosRechazados = async (rechazados: EscritoRechazado[]): Promise<void> => {
+	for (const r of rechazados) {
+		const actual = await escritosDb.porClientId(r.clientId);
+		if (actual && actual.titulo === r.titulo && (actual.cuerpo ?? "") === r.cuerpo) continue;
+		if (!r.titulo.trim() && !r.cuerpo.trim()) continue;
+		const titulo = `${r.titulo.trim() || "sin título"} (conflicto)`;
+		const clientId = nuevoId();
+		const ahora = new Date().toISOString();
+		const carpetaClientId = actual?.carpetaClientId ?? r.carpetaClientId;
+		await escritosDb.put({
+			clientId,
+			titulo,
+			cuerpo: r.cuerpo,
+			carpetaClientId,
+			carpetaId: actual?.carpetaId ?? r.carpetaId,
+			version: 0,
+			fechaHoraCreacion: ahora,
+			fechaHoraEdicion: ahora,
+			estaEnPapelera: false,
+			pendiente: true,
+		});
+		await encolarOperacion(clientId, compactar, {
+			clientOpId: nuevoId(),
+			entityType: "escrito",
+			operation: "upsert",
+			clientEntityId: clientId,
+			clientTimestamp: ahora,
+			payload: { titulo, cuerpo: r.cuerpo, carpetaClientId, estaEnPapelera: false, fechaHoraCreacion: ahora },
+			intentos: 0,
+		});
+		pendienteDeCorrer = true;
+		Toast.show({
+			type: "error",
+			text1: "Había una versión más nueva en otro dispositivo",
+			text2: `Lo que escribiste acá quedó en '${titulo}'`,
+		});
 	}
 };
 
@@ -309,7 +400,13 @@ let syncIniciado = false;
  * y dispara una sincronización inicial.
  */
 export const iniciarSync = (): void => {
-	if (syncIniciado) return;
+	// Si ya estaba andando (por ejemplo, arrancó sin sesión y ahora se entró con
+	// contraseña), igual se sincroniza: si no, tras el login la app queda vacía
+	// hasta recargar.
+	if (syncIniciado) {
+		void sincronizar();
+		return;
+	}
 	syncIniciado = true;
 
 	NetInfo.addEventListener((state) => {

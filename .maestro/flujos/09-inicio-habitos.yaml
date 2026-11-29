@@ -1,0 +1,15 @@
+appId: com.mmanna3.noctiluca
+name: "inicio: marcar un hábito, y los hábitos se desplazan junto con las carpetas"
+---
+- runFlow: ../comun/entrar.yaml
+- assertVisible: "Falta 1 por marcar"
+- tapOn: "cantar: no lo hice"
+- extendedWaitUntil:
+    notVisible: "Falta 1 por marcar"
+    timeout: 5000
+# Antes el tracker quedaba fijo y las carpetas en un scroll interno de tres filas.
+- scrollUntilVisible:
+    element: "proyectos y cosas pendientes del año que viene, 0 escritos"
+- scroll
+- assertNotVisible: "meditar"
+- assertVisible: "proyectos y cosas pendientes del año que viene, 0 escritos"

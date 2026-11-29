@@ -89,7 +89,7 @@ export default function VerEscrito() {
 			automaticallyAdjustKeyboardInsets
 		>
 			<Encabezado>
-				<Boton soloBorde onClick={volver}>
+				<Boton soloBorde onClick={volver} accessibilityLabel="volver">
 					<Ionicons name="chevron-back" size={16} color="#0f172a" />
 				</Boton>
 				<View className="flex-row items-center gap-1 shrink ml-3">
@@ -99,7 +99,7 @@ export default function VerEscrito() {
 						onElegir={(carpeta) => void moverA(carpeta)}
 						disabled={eliminando || data.estaEnPapelera === true}
 					/>
-					<Boton sinBorde onClick={eliminarYVolver} disabled={eliminando}>
+					<Boton sinBorde onClick={eliminarYVolver} disabled={eliminando} accessibilityLabel="al tacho">
 						{eliminando ? (
 							<LoadingSpinner />
 						) : (

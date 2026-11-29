@@ -31,9 +31,12 @@ export class HttpClientWrapper {
 
 		const { incrementarSolicitudes, decrementarSolicitudes } = useEstadoSync.getState();
 		incrementarSolicitudes();
+		// Se descuenta una sola vez por solicitud: antes, un 401/403 descontaba en el
+		// `then` y otra vez en el `catch` (por el throw), y "Guardando…" se apagaba
+		// antes de tiempo si había otras solicitudes en curso.
 		return fetch(url as RequestInfo, init)
+			.finally(() => decrementarSolicitudes())
 			.then(async (response) => {
-				decrementarSolicitudes();
 				if (response.status === 401 && !isPublicRoute) {
 					useAuth.getState().logout();
 					Toast.show({ type: "error", text1: "Token vencido" });
@@ -46,10 +49,6 @@ export class HttpClientWrapper {
 					throw new Error("Usuario no tiene permisos");
 				}
 				return response;
-			})
-			.catch((error) => {
-				decrementarSolicitudes();
-				throw error;
 			});
 	}
 

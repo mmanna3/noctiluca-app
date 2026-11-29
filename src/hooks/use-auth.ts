@@ -1,6 +1,7 @@
 import { jwtDecode } from "jwt-decode";
 import { Platform } from "react-native";
 import { create } from "zustand";
+import { esRechazoDeCredenciales } from "@/utils/rechazo-de-credenciales";
 
 const STORAGE_KEY = "auth-token";
 
@@ -44,6 +45,10 @@ interface AuthState {
 	userName: string | null;
 	/** false hasta que se lee el token guardado en storage al arrancar */
 	hydrated: boolean;
+	/**
+	 * `true` si entró, `false` si el servidor rechazó la contraseña. Si no se pudo
+	 * hablar con el servidor, tira el error (para no decir "contraseña incorrecta").
+	 */
 	login: (usuario: string, password: string) => Promise<boolean>;
 	logout: () => void;
 	esAdmin: () => boolean;
@@ -79,8 +84,9 @@ export const useAuth = create<AuthState>((set, get) => ({
 			}
 			return false;
 		} catch (error) {
-			console.error("Error en login:", error);
-			return false;
+			// El servidor dijo que la contraseña no sirve.
+			if (esRechazoDeCredenciales(error)) return false;
+			throw error;
 		}
 	},
 

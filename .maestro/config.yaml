@@ -1,0 +1,5 @@
+# Tests e2e del iPhone con Maestro. Ver README.md de esta carpeta.
+flows:
+  - "flujos/*"
+executionOrder:
+  continueOnFailure: true

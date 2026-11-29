@@ -1,0 +1,9 @@
+appId: com.mmanna3.noctiluca
+name: "login: Enter entra y la app carga los datos sin recargar"
+---
+- runFlow: ../comun/entrar.yaml
+- assertVisible: "escritos, 4 escritos"
+- assertVisible: "meditar"
+- extendedWaitUntil:
+    visible: "Estado de sincronización: Sincronizado ✓. Tocá para sincronizar."
+    timeout: 15000

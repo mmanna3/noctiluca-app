@@ -178,3 +178,27 @@ export const moverEscritoLocal = async (
 
 	void sincronizarPronto();
 };
+
+/**
+ * Borra un escrito para siempre (desde el tacho), offline-first: lo saca de la
+ * base local y encola el delete. Si el escrito nunca llegó al servidor, el
+ * delete reemplaza al alta pendiente (ver `compactar`) y el servidor lo ignora.
+ */
+export const eliminarEscritoDefinitivoLocal = async (clientId: string): Promise<void> => {
+	const actual = await escritosDb.porClientId(clientId);
+	if (!actual) return;
+
+	await escritosDb.delete(clientId);
+	await encolarOperacion(clientId, compactar, {
+		clientOpId: nuevoId(),
+		entityType: "escrito",
+		operation: "delete",
+		clientEntityId: clientId,
+		baseVersion: actual.version,
+		clientTimestamp: new Date().toISOString(),
+		payload: {},
+		intentos: 0,
+	});
+
+	void sincronizarPronto();
+};

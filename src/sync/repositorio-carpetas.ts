@@ -93,19 +93,34 @@ export const obtenerOCrearCarpetaOtros = async (): Promise<CarpetaLocal> => {
 	return creandoOtros;
 };
 
-/** Borra una carpeta (y limpia localmente sus descendientes), offline-first. */
-export const eliminarCarpetaLocal = async (clientId: string): Promise<void> => {
-	const carpeta = await carpetasDb.porClientId(clientId);
-	if (!carpeta) return;
+/** Resultado de intentar borrar una carpeta. */
+export type ResultadoEliminarCarpeta =
+	| { eliminada: true }
+	| { eliminada: false; escritosEnTacho: number };
 
-	// Recolectar subcarpetas descendientes (por serverId) para limpieza local.
+/**
+ * Borra una carpeta vacía (y limpia localmente sus descendientes), offline-first.
+ *
+ * Si le quedan escritos en el tacho no la borra: en el servidor, borrar la
+ * carpeta borra en cascada sus escritos (también los del tacho) sin dejar
+ * rastro para los otros dispositivos, y el tacho dejaría de ser recuperable.
+ */
+export const eliminarCarpetaLocal = async (clientId: string): Promise<ResultadoEliminarCarpeta> => {
+	const carpeta = await carpetasDb.porClientId(clientId);
+	if (!carpeta) return { eliminada: true };
+
+	// Recolectar subcarpetas descendientes (por serverId o clientId del padre) para limpieza local.
 	const todas = await carpetasDb.todas();
 	const aBorrar = new Set<string>([clientId]);
 	let cambio = true;
 	while (cambio) {
 		cambio = false;
 		for (const c of todas) {
-			const padre = todas.find((p) => p.serverId === c.carpetaPadreId);
+			const padre = todas.find(
+				(p) =>
+					(p.serverId !== undefined && p.serverId === c.carpetaPadreId) ||
+					(c.carpetaPadreClientId !== undefined && p.clientId === c.carpetaPadreClientId),
+			);
 			if (padre && aBorrar.has(padre.clientId) && !aBorrar.has(c.clientId)) {
 				aBorrar.add(c.clientId);
 				cambio = true;
@@ -114,12 +129,15 @@ export const eliminarCarpetaLocal = async (clientId: string): Promise<void> => {
 	}
 
 	const escritos = await escritosDb.todos();
-	for (const e of escritos) {
-		const perteneceABorrada =
+	const deLaCarpeta = escritos.filter(
+		(e) =>
 			(e.carpetaClientId !== undefined && aBorrar.has(e.carpetaClientId)) ||
-			todas.some((c) => aBorrar.has(c.clientId) && c.serverId === e.carpetaId);
-		if (perteneceABorrada) await escritosDb.delete(e.clientId);
-	}
+			todas.some((c) => aBorrar.has(c.clientId) && c.serverId !== undefined && c.serverId === e.carpetaId),
+	);
+	const escritosEnTacho = deLaCarpeta.filter((e) => e.estaEnPapelera).length;
+	if (escritosEnTacho > 0) return { eliminada: false, escritosEnTacho };
+
+	for (const e of deLaCarpeta) await escritosDb.delete(e.clientId);
 
 	for (const id of aBorrar) await carpetasDb.delete(id);
 
@@ -135,4 +153,5 @@ export const eliminarCarpetaLocal = async (clientId: string): Promise<void> => {
 	});
 
 	void sincronizarPronto();
+	return { eliminada: true };
 };

@@ -1,44 +1,49 @@
-import { api } from "@/api/api";
-import { clavesEscritos, queryKeys } from "@/api/query-keys";
-import useApiQuery from "@/api/custom-hooks/use-api-query";
 import { Boton } from "@/components/ui/botones";
 import Cuerpo from "@/components/ui/cuerpo";
 import Encabezado from "@/components/ui/encabezado";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import useNavegacion from "@/use-navegacion";
-import { useQueryClient } from "@tanstack/react-query";
+import { useEscrito } from "@/sync/lecturas";
+import { cambiarPapeleraLocal, eliminarEscritoDefinitivoLocal } from "@/sync/repositorio-escritos";
 import { useState } from "react";
-import { View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { Text } from "@/components/ui/texto";
 import Toast from "react-native-toast-message";
 import { Ionicons } from "@expo/vector-icons";
 
+/**
+ * Un escrito del tacho, de solo lectura. "restaurar" lo devuelve a su carpeta;
+ * "eliminar" pide una segunda confirmación porque no tiene vuelta atrás.
+ */
 export default function VerEscritoPapelera() {
 	const { volverAPapelera, escritoId } = useNavegacion();
-	const queryClient = useQueryClient();
-	const [eliminando, setEliminando] = useState(false);
+	const [ocupado, setOcupado] = useState(false);
+	const [confirmandoEliminar, setConfirmandoEliminar] = useState(false);
 
-	const { data, isLoading } = useApiQuery({
-		fn: () => api.escritoGET(Number(escritoId)),
-		key: queryKeys.escrito(escritoId),
-		activado: !!escritoId,
-	});
+	const data = useEscrito(escritoId);
 
-	const eliminarDefinitivamente = async () => {
-		if (!data?.id || eliminando) return;
-		setEliminando(true);
-		try {
-			await api.escritoDELETE(data.id);
-			await Promise.all(clavesEscritos.map((k) => queryClient.invalidateQueries({ queryKey: k })));
-			Toast.show({ type: "success", text1: `'${data.titulo}' eliminado definitivamente` });
-			volverAPapelera();
-		} catch {
-			Toast.show({ type: "error", text1: "Error al eliminar" });
-			setEliminando(false);
-		}
+	const restaurar = async () => {
+		if (!data?.clientId || ocupado) return;
+		setOcupado(true);
+		await cambiarPapeleraLocal(data.clientId, false);
+		const destino = data.carpetaTitulo ? ` en /${data.carpetaTitulo}` : "";
+		Toast.show({ type: "success", text1: `'${data.titulo || "sin título"}' restaurado${destino}` });
+		volverAPapelera();
 	};
 
-	if (isLoading) {
+	const eliminarDefinitivamente = async () => {
+		if (!data?.clientId || ocupado) return;
+		if (!confirmandoEliminar) {
+			setConfirmandoEliminar(true);
+			return;
+		}
+		setOcupado(true);
+		await eliminarEscritoDefinitivoLocal(data.clientId);
+		Toast.show({ type: "success", text1: `'${data.titulo || "sin título"}' eliminado para siempre` });
+		volverAPapelera();
+	};
+
+	if (data === undefined) {
 		return (
 			<View className="flex-1 justify-center items-center">
 				<LoadingSpinner />
@@ -55,23 +60,39 @@ export default function VerEscritoPapelera() {
 	}
 
 	return (
-		<View className="flex-1">
+		<ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }}>
 			<Encabezado>
 				<Boton soloBorde onClick={volverAPapelera}>
 					<Ionicons name="chevron-back" size={16} color="#0f172a" />
+					 /tacho
 				</Boton>
-				<Boton sinBorde onClick={eliminarDefinitivamente} disabled={eliminando}>
-					{eliminando ? (
-						<LoadingSpinner />
-					) : (
-						<Ionicons name="trash-outline" size={20} color="#94a3b8" />
-					)}
-				</Boton>
+				<View className="flex-row items-center gap-1 shrink ml-3">
+					<Boton sinBorde onClick={() => void restaurar()} disabled={ocupado}>
+						restaurar
+					</Boton>
+					<Boton
+						sinBorde
+						onClick={() => void eliminarDefinitivamente()}
+						disabled={ocupado}
+						accessibilityLabel={confirmandoEliminar ? "¿eliminar para siempre?" : "eliminar para siempre"}
+					>
+						{confirmandoEliminar ? (
+							<Text className="text-red-600 font-medium">¿eliminar para siempre?</Text>
+						) : (
+							<Ionicons name="trash-outline" size={20} color="#94a3b8" />
+						)}
+					</Boton>
+				</View>
 			</Encabezado>
 			<Cuerpo className="flex-1">
+				{data.carpetaTitulo && (
+					<Text className="text-xs web:text-sm text-gray-400 mb-1">desde /{data.carpetaTitulo}</Text>
+				)}
 				<Text className="text-xl font-semibold text-slate-900 mb-2">{data.titulo}</Text>
-				<Text className="text-base text-slate-700">{data.cuerpo}</Text>
+				<Text className="text-base text-slate-700" selectable>
+					{data.cuerpo}
+				</Text>
 			</Cuerpo>
-		</View>
+		</ScrollView>
 	);
 }

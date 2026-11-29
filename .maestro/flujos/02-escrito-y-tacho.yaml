@@ -1,0 +1,50 @@
+appId: com.mmanna3.noctiluca
+name: "escrito: crear, mandar al tacho, restaurar y eliminar para siempre"
+---
+- runFlow: ../comun/entrar.yaml
+- tapOn: "Escribir algo nuevo"
+- tapOn: "Título (opcional)"
+- inputText: "Prueba maestro"
+- tapOn: "Escribí lo que quieras…"
+- inputText: "Texto de la prueba"
+- tapOn: ".*guardar"
+- extendedWaitUntil:
+    visible: "Guardado en /otros"
+    timeout: 10000
+# "otros" va primera, con lo sin catalogar.
+- tapOn: "otros, sin catalogar.*"
+- tapOn: ".*Prueba maestro.*"
+- assertVisible: "Texto de la prueba"
+- tapOn: "al tacho"
+- extendedWaitUntil:
+    visible: "'Prueba maestro' al tacho"
+    timeout: 10000
+- assertNotVisible: ".*Prueba maestro.*"
+# El tacho lee de la base local: lo muestra al instante.
+- tapOn: ".*/otros"
+- tapOn: "menú"
+- tapOn: ".*Tacho"
+- tapOn: ".*Prueba maestro.*"
+- tapOn: "restaurar"
+- extendedWaitUntil:
+    visible: "'Prueba maestro' restaurado en /otros"
+    timeout: 10000
+- assertNotVisible: ".*Prueba maestro.*"
+# De vuelta en /otros, otra vez al tacho, y ahora eliminar para siempre (pide confirmar).
+- tapOn: ".*/tacho"
+- tapOn: "volver"
+- tapOn: "otros, sin catalogar.*"
+- tapOn: ".*Prueba maestro.*"
+- tapOn: "al tacho"
+- tapOn: ".*/otros"
+- tapOn: "menú"
+- tapOn: ".*Tacho"
+- tapOn: ".*Prueba maestro.*"
+- tapOn: "eliminar para siempre"
+- assertVisible: "¿eliminar para siempre?"
+- tapOn: "¿eliminar para siempre?"
+- extendedWaitUntil:
+    visible: "'Prueba maestro' eliminado para siempre"
+    timeout: 10000
+- assertNotVisible: ".*Prueba maestro.*"
+- assertVisible: ".*Borrador descartado.*"

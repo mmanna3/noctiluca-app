@@ -1,4 +1,4 @@
-import * as SQLite from "expo-sqlite";
+import { openDatabaseAsync, SQLiteDatabase } from "expo-sqlite";
 import { prepararApertura, reportarFalloApertura } from "./apertura-base";
 import { nuevoId } from "./ids";
 import {
@@ -112,12 +112,12 @@ const ESQUEMA = `
 	);
 `;
 
-let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
+let dbPromise: Promise<SQLiteDatabase> | null = null;
 
-const abrirDb = async (): Promise<SQLite.SQLiteDatabase> => {
+const abrirDb = async (): Promise<SQLiteDatabase> => {
 	await prepararApertura();
 	try {
-		const db = await SQLite.openDatabaseAsync("noctiluca.db");
+		const db = await openDatabaseAsync("noctiluca.db");
 		await db.execAsync(ESQUEMA);
 		return db;
 	} catch (error) {
@@ -126,7 +126,7 @@ const abrirDb = async (): Promise<SQLite.SQLiteDatabase> => {
 	}
 };
 
-const obtenerDb = (): Promise<SQLite.SQLiteDatabase> => {
+const obtenerDb = (): Promise<SQLiteDatabase> => {
 	if (!dbPromise) {
 		// No cachear un fallo: la próxima lectura vuelve a intentar.
 		dbPromise = abrirDb().catch((error) => {
@@ -413,6 +413,11 @@ export const registrosHabitoDb = {
 		const db = await obtenerDb();
 		return (await db.getAllAsync<RegistroHabitoRow>("SELECT * FROM registrosHabito")).map(registroDesdeRow);
 	},
+	porClientId: async (clientId: string): Promise<RegistroHabitoLocal | undefined> => {
+		const db = await obtenerDb();
+		const fila = await db.getFirstAsync<RegistroHabitoRow>("SELECT * FROM registrosHabito WHERE clientId = ?", clientId);
+		return fila ? registroDesdeRow(fila) : undefined;
+	},
 	porHabitoYFecha: async (habitoClientId: string, fecha: string): Promise<RegistroHabitoLocal | undefined> => {
 		const db = await obtenerDb();
 		const fila = await db.getFirstAsync<RegistroHabitoRow>(
@@ -630,6 +635,17 @@ export const outboxDb = {
 			"SELECT COUNT(*) as total FROM outbox WHERE muerta IS NULL OR muerta = 0",
 		);
 		return fila?.total ?? 0;
+	},
+	/** Operaciones que fallaron demasiadas veces y ya no se reintentan solas. */
+	contarMuertas: async (): Promise<number> => {
+		const db = await obtenerDb();
+		const fila = await db.getFirstAsync<{ total: number }>("SELECT COUNT(*) as total FROM outbox WHERE muerta = 1");
+		return fila?.total ?? 0;
+	},
+	/** Vuelve a poner en cola las operaciones muertas (reintento manual). */
+	revivirMuertas: async (): Promise<void> => {
+		const db = await obtenerDb();
+		await db.runAsync("UPDATE outbox SET muerta = 0, intentos = 0 WHERE muerta = 1");
 	},
 	put: async (o: OperacionOutbox): Promise<void> => {
 		const db = await obtenerDb();

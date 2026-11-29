@@ -54,6 +54,9 @@ export default function NuevaCarpeta() {
 				<Input
 					value={titulo}
 					onChange={setTitulo}
+					placeholder="Nombre de la carpeta"
+					autoFocus
+					onSubmit={() => void crearYVolver()}
 				/>
 			</Cuerpo>
 		</View>

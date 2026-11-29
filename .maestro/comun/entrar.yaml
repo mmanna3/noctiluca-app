@@ -1,0 +1,20 @@
+# Arranca la app de cero (sin base local ni sesión) y entra con Enter.
+appId: com.mmanna3.noctiluca
+---
+# Por si un flujo anterior dejó el backend caído.
+- runScript:
+    file: ../scripts/backend.js
+    env:
+      ACCION: levantar
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- extendedWaitUntil:
+    visible: "Contraseña"
+    timeout: 30000
+- tapOn: "Contraseña"
+- inputText: "cualquiera"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "diario, 4 escritos"
+    timeout: 30000

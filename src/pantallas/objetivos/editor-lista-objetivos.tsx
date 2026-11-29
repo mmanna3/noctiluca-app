@@ -86,7 +86,13 @@ export default function EditorListaObjetivos({ tipo, clavePeriodo, titulo, maxVi
 			)}
 			<View className="flex-row items-center gap-2 mt-2">
 				<View className="flex-1">
-					<Input value={nuevoTexto} onChange={setNuevoTexto} placeholder="Agregar objetivo…" />
+					<Input
+						value={nuevoTexto}
+						onChange={setNuevoTexto}
+						placeholder="Agregar objetivo…"
+						onSubmit={() => void agregar()}
+						mantenerFocoAlEnviar
+					/>
 				</View>
 				<TouchableOpacity
 					onPress={agregar}

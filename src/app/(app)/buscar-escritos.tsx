@@ -43,7 +43,8 @@ export default function BuscarEscritos() {
 				<Input
 					value={textoBusqueda}
 					onChange={setTextoBusqueda}
-					placeholder="Buscar escritos..."
+					placeholder="Buscar escritos…"
+					autoFocus
 				/>
 
 				{!busquedaActiva && (

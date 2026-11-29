@@ -46,7 +46,13 @@ export default function NuevaSubcarpeta() {
 				</Boton>
 			</Encabezado>
 			<Cuerpo>
-				<Input value={titulo} onChange={setTitulo} placeholder="Nombre" />
+				<Input
+					value={titulo}
+					onChange={setTitulo}
+					placeholder="Nombre de la subcarpeta"
+					autoFocus
+					onSubmit={() => void crearYVolver()}
+				/>
 			</Cuerpo>
 		</View>
 	);
