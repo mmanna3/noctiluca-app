@@ -66,12 +66,12 @@ export default function VerCarpeta() {
 	return (
 		<View className="flex-1">
 			<Encabezado>
-				<Boton soloBorde onClick={volver}>
+				<Boton soloBorde truncar onClick={volver}>
 					<Ionicons name="chevron-back" size={16} color="#0f172a" />
 					/{data?.titulo ?? ""}
 				</Boton>
 				{puedeTenerSubcarpetas && (
-					<Boton sinBorde onClick={irANuevaSubcarpeta}>
+					<Boton sinBorde onClick={irANuevaSubcarpeta} className="shrink-0 ml-2">
 						<Text className="text-gray-500 font-medium">+ subcarpeta</Text>
 					</Boton>
 				)}

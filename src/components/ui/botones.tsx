@@ -11,6 +11,8 @@ interface Props {
 	onClick?: () => void;
 	className?: string;
 	disabled?: boolean;
+	/** El texto va en una sola línea y se corta con "…" si no entra (encabezados con nombres largos). */
+	truncar?: boolean;
 }
 
 /**
@@ -31,7 +33,10 @@ export const Boton = (props: Props) => {
 				disabled={props.disabled}
 				className={`rounded ${props.chiquito ? "h-6 px-2" : "h-11 px-4"} items-center justify-center ${hover("hover:bg-gray-100")} ${interaccion(props.disabled)} ${props.className ?? ""}`}
 			>
-				<Text className={`text-slate-900 font-medium ${props.chiquito ? "text-xs" : "text-base"}`}>
+				<Text
+					numberOfLines={props.truncar ? 1 : undefined}
+					className={`text-slate-900 font-medium ${props.chiquito ? "text-xs" : "text-base"}`}
+				>
 					{props.children}
 				</Text>
 			</Pressable>
@@ -46,9 +51,12 @@ export const Boton = (props: Props) => {
 			<Pressable
 				onPress={props.disabled ? undefined : props.onClick}
 				disabled={props.disabled}
-				className={`${colorClass} border rounded ${props.chiquito ? "h-6 px-2" : "h-11 px-4"} items-center justify-center ${hover("hover:bg-gray-100")} ${interaccion(props.disabled)} ${props.className ?? ""}`}
+				className={`${colorClass} border rounded ${props.truncar ? "shrink" : ""} ${props.chiquito ? "h-6 px-2" : "h-11 px-4"} items-center justify-center ${hover("hover:bg-gray-100")} ${interaccion(props.disabled)} ${props.className ?? ""}`}
 			>
-				<Text className={`${textColor} font-medium ${props.chiquito ? "text-xs" : "text-base"}`}>
+				<Text
+					numberOfLines={props.truncar ? 1 : undefined}
+					className={`${textColor} font-medium ${props.chiquito ? "text-xs" : "text-base"}`}
+				>
 					{props.children}
 				</Text>
 			</Pressable>
