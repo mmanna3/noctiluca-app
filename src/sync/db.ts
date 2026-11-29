@@ -1,4 +1,4 @@
-import * as SQLite from "expo-sqlite";
+import { openDatabaseAsync, SQLiteDatabase } from "expo-sqlite";
 import { prepararApertura, reportarFalloApertura } from "./apertura-base";
 import { nuevoId } from "./ids";
 import {
@@ -112,12 +112,12 @@ const ESQUEMA = `
 	);
 `;
 
-let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
+let dbPromise: Promise<SQLiteDatabase> | null = null;
 
-const abrirDb = async (): Promise<SQLite.SQLiteDatabase> => {
+const abrirDb = async (): Promise<SQLiteDatabase> => {
 	await prepararApertura();
 	try {
-		const db = await SQLite.openDatabaseAsync("noctiluca.db");
+		const db = await openDatabaseAsync("noctiluca.db");
 		await db.execAsync(ESQUEMA);
 		return db;
 	} catch (error) {
@@ -126,7 +126,7 @@ const abrirDb = async (): Promise<SQLite.SQLiteDatabase> => {
 	}
 };
 
-const obtenerDb = (): Promise<SQLite.SQLiteDatabase> => {
+const obtenerDb = (): Promise<SQLiteDatabase> => {
 	if (!dbPromise) {
 		// No cachear un fallo: la próxima lectura vuelve a intentar.
 		dbPromise = abrirDb().catch((error) => {
