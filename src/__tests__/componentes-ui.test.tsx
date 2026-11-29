@@ -1,4 +1,3 @@
-import React from "react";
 import { render, fireEvent } from "@testing-library/react-native";
 import { Boton, BotonIcono } from "@/components/ui/botones";
 import Encabezado from "@/components/ui/encabezado";

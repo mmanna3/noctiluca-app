@@ -1,10 +1,9 @@
-import React from "react";
 import { render } from "@testing-library/react-native";
-import { StyleSheet } from "react-native";
+import { StyleSheet, type StyleProp, type TextStyle } from "react-native";
 import { FAMILIAS, pesoDeClases, sinClasesDeFuente, Text, TextInput } from "@/components/ui/texto";
 
 
-const familia = (el: { props: { style?: unknown } }) => StyleSheet.flatten(el.props.style as never)?.fontFamily;
+const familia = (el: { props: { style?: unknown } }) => StyleSheet.flatten(el.props.style as StyleProp<TextStyle>)?.fontFamily;
 
 describe("pesoDeClases", () => {
 	test("sin clases de peso devuelve undefined", () => {

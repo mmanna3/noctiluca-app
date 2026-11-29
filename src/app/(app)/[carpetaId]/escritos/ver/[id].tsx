@@ -13,7 +13,7 @@ import Toast from "react-native-toast-message";
 import { Ionicons } from "@expo/vector-icons";
 
 export default function VerEscrito() {
-	const { volverAEscritosHome, escritoId, carpetaId } = useNavegacion();
+	const { volverAEscritosHome, escritoId } = useNavegacion();
 	const [eliminando, setEliminando] = useState(false);
 	const [titulo, setTitulo] = useState("");
 	const [cuerpo, setCuerpo] = useState("");

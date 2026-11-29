@@ -2,7 +2,7 @@ import { carpetasDb, encolarOperacion, escritosDb } from "./db";
 import { nuevoId } from "./ids";
 import { compactar } from "./outbox";
 import { sincronizarPronto } from "./sync-engine";
-import { CarpetaLocal, OperacionOutbox } from "./tipos";
+import { CarpetaLocal } from "./tipos";
 
 /** Payload de upsert de carpeta que espera el backend (CarpetaSyncPayload). */
 const payloadDeCarpeta = (c: CarpetaLocal, carpetaPadreClientId?: string) => ({
