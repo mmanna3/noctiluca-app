@@ -39,6 +39,7 @@ Qué **no** es, y está bien que no sea: no tiene tags, backlinks, markdown enri
 ## 3. Cómo verifiqué
 
 - **Web:** export de producción (`expo export --platform web --clear`) con `EXPO_PUBLIC_API_URL=http://localhost:5074` (comprobado en el bundle: `new Client("http://localhost:5074")`; la URL de Plesk aparece solo dentro del `app.json` embebido, que no se usa cuando está la variable), una copia del backend falso en el 5074 y el servidor estático en el 8084. Recorrí a 1440px y a 390px: login, inicio, carpetas, subcarpetas, escritos, tacho, búsqueda, carpeta privada, objetivos (hoy, planificar), administrar hábitos y la reconexión con el backend caído.
+- **iPhone:** simulador aparte ("iPhone 16 Pro", iOS 18.3) con la misma build de desarrollo, cargando el JS de esta rama desde un Metro propio en el 8085 contra un backend falso **con estado** (`.maestro/backend-falso.mjs`, 5074). 9 flujos de Maestro en `.maestro/flujos/`, todos en verde: login con Enter (los datos aparecen sin recargar), login con el servidor caído, escrito → tacho → restaurar → eliminar para siempre, crear carpeta y subcarpeta con Enter, carpeta "vacía" con escritos en el tacho, desbloquear privada con Enter (contraseña mala y buena), backend caído → "Error al sincronizar" → reintento solo y subida, objetivos con Enter, y el tracker del inicio que se desplaza con las carpetas. Cómo correrlos: `.maestro/README.md`.
 - **Automático:** `chequear-textos.mjs` (28 pantallas a 390px) y `e2e-pestanas.mjs` (recargas, dos y tres pestañas, "Usar acá"): todo OK salvo lo que se cuenta en 5.10.
 - **Tests:** de 208 a 231 tests; el motor de sync tenía cero. Los tests nuevos de los bugs de sync **fallan con el código anterior** (lo comprobé reemplazando `sync-engine.ts` por el de `b7bfa92`).
 - `npx tsc --noEmit`, `npm run lint` (sin errores; quedan los 2 warnings que ya estaban) y `npx jest` antes de cada commit.
@@ -113,12 +114,15 @@ Commits chicos sobre `b7bfa92`, cada uno con `tsc`, `lint` y `jest` en verde:
 | `a07b720` | **buscar:** foco al abrir. |
 | `80f745f` | **hábitos:** al guardar en administrar, se pide un sync para que el inicio lo muestre. |
 | `1712e6f` | `CLAUDE.md` de la app al día. |
+| (siguiente) | **login:** con el servidor caído o un 5xx decía "Usuario o contraseña incorrectos"; ahora "No se pudo conectar con el servidor". Solo 400/401/403 cuentan como contraseña incorrecta. Encontrado al probar en el iPhone. |
+| (siguiente) | **accesibilidad:** `Boton` acepta `accessibilityLabel` y tiene rol de botón; etiquetas en menú, buscar, volver, al tacho y eliminar para siempre. |
+| (siguiente) | **e2e iPhone:** 9 flujos de Maestro, backend falso con estado y `correr.sh` en `.maestro/`. |
 
 Verificado en la web: login nuevo con Enter (los datos aparecen sin recargar), tacho → restaurar, "+ subcarpeta" con Enter, dos objetivos seguidos con Enter, inicio a 390px, nombre largo, edición con el backend caído y subida automática al volver, crear un hábito dispara el sync.
 
 ## 6. Qué propongo y no hice
 
-Lo dejo afuera porque es grande, discutible o toca la identidad de la app:
+Lo dejo afuera porque es grande, discutible o toca la identidad de la app. **El detalle para implementar cada una (archivos, diseño, tests, criterios de "hecho") está en `docs/PROPUESTAS.md`**, pensado para que lo tome una sesión nueva.
 
 1. **Pasar administrar hábitos, modo lectura y carpetas privadas a SQLite.** Para hábitos hace falta decidir qué pasa con "no borrar si tiene registros" offline (hoy solo lo valida el REST): propongo que el borrado siga siendo online y crear, editar y desactivar vayan por el outbox.
 2. **Decidir qué hacer con `/modo-lectura` y `/carpetas-privadas`:** linkearlas desde el menú `/` (modo lectura está en el TODO) o borrarlas.
@@ -134,7 +138,7 @@ Lo dejo afuera porque es grande, discutible o toca la identidad de la app:
 
 ## 7. Qué no pude verificar
 
-- **iPhone con el código de esta rama.** El build de debug instalado carga de Metro en el 8081, que es de la otra sesión y sirve `main`. No reinstalé ni reconfiguré la app. Solo saqué una captura del simulador (corriendo `main`), que mostró el problema del tracker fijo. Quedan por probar en el iPhone: Enter/"ir" en el teclado (`returnKeyType`, `submitBehavior`), el scroll del inicio con el teclado abierto en los campos de minutos, el botón "+ subcarpeta" y el tacho.
+- **iPhone real.** Todo lo del iPhone fue en el simulador (ver sección 3). No probé en un dispositivo, ni el scroll del inicio con el teclado abierto en los campos de minutos.
 - **Face ID, widgets y notificaciones:** no los toqué ni los probé.
-- **El backend real:** todo fue contra el backend falso, que siempre responde "aplicado" y devuelve `serverId` 5000+i en cada envío, aunque el escrito ya exista. Eso hace que un link `/1/escritos/ver/1` deje de resolver después de editar, pero es un artefacto del backend falso. Los rechazos y los errores se probaron con tests, no contra el backend.
+- **El backend real:** todo fue contra backends falsos. El de la web (`scripts/capturas-web/backend-falso.mjs`) siempre responde "aplicado" con `serverId` 5000+i; el de Maestro guarda estado e imita ids, versiones y `carpetaPadreId`, pero tampoco rechaza nada. Los rechazos se probaron con tests, no contra el backend.
 - `chequear-textos.mjs` sigue marcando la pantalla de nombre largo, porque el texto cortado con "…" se cuenta como "desborda su caja". Es intencional: ya no hay página más ancha que la pantalla.
