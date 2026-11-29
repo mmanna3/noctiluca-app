@@ -26,8 +26,16 @@ const escritosDeCarpeta = (escritos: EscritoLocal[], carpeta: CarpetaLocal): Esc
 				(e.carpetaId !== undefined && e.carpetaId === carpeta.serverId)),
 	);
 
+/** Una subcarpeta apunta a su padre por id de servidor o, si el padre todavía no subió, por clientId. */
+const esHijaDe = (c: CarpetaLocal, padre: CarpetaLocal): boolean =>
+	(padre.serverId !== undefined && c.carpetaPadreId === padre.serverId) ||
+	(c.carpetaPadreClientId !== undefined && c.carpetaPadreClientId === padre.clientId);
+
+const esRaiz = (c: CarpetaLocal): boolean =>
+	(c.carpetaPadreId === undefined || c.carpetaPadreId === null) && c.carpetaPadreClientId === undefined;
+
 const subcarpetasDe = (carpetas: CarpetaLocal[], carpeta: CarpetaLocal): CarpetaLocal[] =>
-	carpetas.filter((c) => carpeta.serverId !== undefined && c.carpetaPadreId === carpeta.serverId);
+	carpetas.filter((c) => esHijaDe(c, carpeta)).sort((a, b) => (a.posicion ?? 0) - (b.posicion ?? 0));
 
 const tiempo = (valor?: string): number => (valor ? new Date(valor).getTime() : 0);
 
@@ -110,7 +118,7 @@ export const carpetasRaizDesde = (
 	escritos: EscritoLocal[],
 ): CarpetaDTO[] =>
 	carpetas
-		.filter((c) => c.carpetaPadreId === undefined || c.carpetaPadreId === null)
+		.filter(esRaiz)
 		.sort((a, b) => (a.posicion ?? 0) - (b.posicion ?? 0))
 		.map((c) => aCarpetaDTO(c, carpetas, escritos, false));
 

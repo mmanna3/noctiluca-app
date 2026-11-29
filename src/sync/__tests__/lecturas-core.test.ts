@@ -23,6 +23,7 @@ const carpeta = (over: Partial<CarpetaLocal>): CarpetaLocal => ({
 	posicion: over.posicion,
 	criterioDeOrden: over.criterioDeOrden,
 	carpetaPadreId: over.carpetaPadreId,
+	carpetaPadreClientId: over.carpetaPadreClientId,
 	esSistema: over.esSistema,
 	requiereAutenticacion: over.requiereAutenticacion,
 	propositoCarpeta: over.propositoCarpeta,
@@ -60,6 +61,20 @@ describe("carpetasRaizDesde", () => {
 		expect(raices[0].cantidadDeEscritos).toBe(2);
 		expect(raices[0].cantidadDeSubCarpetas).toBe(1);
 		expect(raices[1].cantidadDeEscritos).toBe(0);
+	});
+});
+
+describe("subcarpetas creadas offline", () => {
+	test("una subcarpeta de una carpeta que todavía no subió va adentro de ella, no en la raíz", () => {
+		const carpetas = [
+			carpeta({ clientId: "nueva", titulo: "Nueva" }),
+			carpeta({ clientId: "sub", titulo: "Sub", carpetaPadreClientId: "nueva" }),
+		];
+
+		const raices = carpetasRaizDesde(carpetas, []);
+		expect(raices.map((c) => c.titulo)).toEqual(["Nueva"]);
+		expect(raices[0].cantidadDeSubCarpetas).toBe(1);
+		expect(carpetaDesde("nueva", carpetas, [])?.subCarpetas?.map((c) => c.titulo)).toEqual(["Sub"]);
 	});
 });
 

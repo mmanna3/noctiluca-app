@@ -21,7 +21,7 @@ const subtituloCarpeta = (c: CarpetaDTO): string => {
 };
 
 export default function VerCarpeta() {
-	const { irAlInicio, irACarpeta, irANuevoEscrito, irAVerEscrito, carpetaId } = useNavegacion();
+	const { irAlInicio, irACarpeta, irANuevoEscrito, irAVerEscrito, irANuevaSubcarpeta, carpetaId } = useNavegacion();
 	const [eliminando, setEliminando] = useState(false);
 
 	const data = useCarpeta(carpetaId);
@@ -33,7 +33,17 @@ export default function VerCarpeta() {
 	const eliminarCarpeta = async () => {
 		if (!data?.clientId || eliminando) return;
 		setEliminando(true);
-		await eliminarCarpetaLocal(data.clientId);
+		const resultado = await eliminarCarpetaLocal(data.clientId);
+		if (!resultado.eliminada) {
+			setEliminando(false);
+			const n = resultado.escritosEnTacho;
+			Toast.show({
+				type: "error",
+				text1: n === 1 ? "Tiene 1 escrito en el tacho" : `Tiene ${n} escritos en el tacho`,
+				text2: "Restauralos o eliminalos para siempre antes de borrar la carpeta.",
+			});
+			return;
+		}
 		Toast.show({ type: "success", text1: `Carpeta '${data.titulo}' eliminada` });
 		volver();
 	};
@@ -50,6 +60,8 @@ export default function VerCarpeta() {
 	const tieneEscritos = !!(data?.cantidadDeEscritos && data.cantidadDeEscritos > 0);
 	const esCarpetaSistema = data?.esSistema === true;
 	const estaVacia = !tieneEscritos && !tieneSubcarpetas;
+	// Un solo nivel de subcarpetas (ver TODO.md): solo las carpetas raíz pueden tener.
+	const puedeTenerSubcarpetas = !esCarpetaSistema && (data?.carpetaPadreId === undefined || data?.carpetaPadreId === null);
 
 	return (
 		<View className="flex-1">
@@ -58,6 +70,11 @@ export default function VerCarpeta() {
 					<Ionicons name="chevron-back" size={16} color="#0f172a" />
 					/{data?.titulo ?? ""}
 				</Boton>
+				{puedeTenerSubcarpetas && (
+					<Boton sinBorde onClick={irANuevaSubcarpeta}>
+						<Text className="text-gray-500 font-medium">+ subcarpeta</Text>
+					</Boton>
+				)}
 			</Encabezado>
 			<Cuerpo className="flex-1">
 				{estaVacia ? (
