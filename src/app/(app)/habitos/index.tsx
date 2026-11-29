@@ -27,7 +27,7 @@ export default function MenuScreen() {
 	return (
 		<View className="flex-1">
 			<Encabezado>
-				<Boton soloBorde onClick={irAlInicio}>
+				<Boton soloBorde onClick={irAlInicio} accessibilityLabel="volver">
 					<Ionicons name="chevron-back" size={16} color="#0f172a" />
 				</Boton>
 			</Encabezado>

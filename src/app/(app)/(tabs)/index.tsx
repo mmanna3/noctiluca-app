@@ -44,10 +44,10 @@ export default function Inicio() {
 	return (
 		<View className="flex-1">
 			<Encabezado>
-				<Boton soloBorde onClick={irAHabitos}>
+				<Boton soloBorde onClick={irAHabitos} accessibilityLabel="menú">
 					/
 				</Boton>
-				<Boton soloBorde onClick={irABuscarEscritos}>
+				<Boton soloBorde onClick={irABuscarEscritos} accessibilityLabel="buscar">
 					<Ionicons name="search-outline" size={20} color="#0f172a" />
 				</Boton>
 			</Encabezado>

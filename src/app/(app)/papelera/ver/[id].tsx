@@ -70,7 +70,12 @@ export default function VerEscritoPapelera() {
 					<Boton sinBorde onClick={() => void restaurar()} disabled={ocupado}>
 						restaurar
 					</Boton>
-					<Boton sinBorde onClick={() => void eliminarDefinitivamente()} disabled={ocupado}>
+					<Boton
+						sinBorde
+						onClick={() => void eliminarDefinitivamente()}
+						disabled={ocupado}
+						accessibilityLabel={confirmandoEliminar ? "¿eliminar para siempre?" : "eliminar para siempre"}
+					>
 						{confirmandoEliminar ? (
 							<Text className="text-red-600 font-medium">¿eliminar para siempre?</Text>
 						) : (
