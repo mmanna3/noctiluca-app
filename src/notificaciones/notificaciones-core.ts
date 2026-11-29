@@ -52,3 +52,32 @@ export const recordatoriosPendientes = (
 	}
 	return resultado;
 };
+
+export interface PlanNotificaciones {
+	/** Identificadores agendados que hay que cancelar. */
+	cancelar: string[];
+	/** Recordatorios de las 23:59 a agendar (reagendar reemplaza el texto). */
+	agendar: RecordatorioPendientes[];
+	/** Si el aviso semanal del domingo tiene que quedar agendado. */
+	resumenSemanal: boolean;
+}
+
+/**
+ * Qué cancelar y qué agendar según lo que ya hay agendado, los recordatorios
+ * que corresponden y los switches del usuario. Un switch apagado cancela todo
+ * lo suyo que hubiera quedado agendado.
+ */
+export const planDeNotificaciones = (
+	idsAgendados: string[],
+	deseados: RecordatorioPendientes[],
+	preferencias: { recordatorioDiario: boolean; resumenSemanal: boolean },
+): PlanNotificaciones => {
+	const agendar = preferencias.recordatorioDiario ? deseados : [];
+	const idsDeseados = new Set(agendar.map((r) => r.id));
+	const cancelar = idsAgendados.filter(
+		(id) =>
+			(id.startsWith(PREFIJO_PENDIENTES) && !idsDeseados.has(id)) ||
+			(id === ID_RESUMEN_SEMANAL && !preferencias.resumenSemanal),
+	);
+	return { cancelar, agendar, resumenSemanal: preferencias.resumenSemanal };
+};

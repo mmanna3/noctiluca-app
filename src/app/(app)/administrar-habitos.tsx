@@ -9,6 +9,7 @@ import Encabezado from "@/components/ui/encabezado";
 import { Input } from "@/components/ui/input-ui";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import useNavegacion from "@/use-navegacion";
+import AjustesNotificaciones from "@/pantallas/habitos/ajustes-notificaciones";
 import { esHabitoNumerico, MAX_HABITOS_ACTIVOS } from "@/pantallas/habitos/utilidades-habitos";
 import { validarHabito } from "@/utils/validar-habito";
 import { useState } from "react";
@@ -203,6 +204,7 @@ export default function AdministrarHabitos() {
 				<FlatList
 					data={data ?? []}
 					keyExtractor={(h) => String(h.id)}
+					ListFooterComponent={<AjustesNotificaciones />}
 					renderItem={({ item: habito }) => {
 						const tieneRegistros = (habito.cantidadRegistros ?? 0) > 0;
 						const tipoLabel = esHabitoNumerico(habito.tipo) ? "Numérico" : "Sí/No";

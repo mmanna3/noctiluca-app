@@ -2,8 +2,12 @@ import * as Notifications from "expo-notifications";
 import { AppState } from "react-native";
 import { habitosDb, registrosHabitoDb, suscribirseACambios } from "@/sync/db";
 import {
+	esperarPreferenciasNotificaciones,
+	usePreferenciasNotificaciones,
+} from "@/hooks/use-preferencias-notificaciones";
+import {
 	ID_RESUMEN_SEMANAL,
-	PREFIJO_PENDIENTES,
+	planDeNotificaciones,
 	recordatoriosPendientes,
 	RUTA_RESUMEN_SEMANAL,
 } from "./notificaciones-core";
@@ -17,6 +21,9 @@ import {
  *   recalcula en cada cambio de la base local (marcar, sync) y al volver a la
  *   app. Si el día queda todo marcado, su recordatorio se cancela.
  * - Domingos 18:00: recordatorio semanal fijo que abre el resumen.
+ *
+ * Cada una se puede apagar con su switch en la pantalla Hábitos
+ * (`usePreferenciasNotificaciones`); apagarla cancela lo ya agendado.
  */
 
 Notifications.setNotificationHandler({
@@ -50,30 +57,43 @@ const agendarResumenSemanal = async (): Promise<void> => {
 
 let reprogramando = Promise.resolve();
 
-/** Cancela los recordatorios de las 23:59 agendados y vuelve a agendar los que correspondan. */
-const reprogramarPendientes = (): Promise<void> => {
+/**
+ * Deja agendado exactamente lo que corresponde según los switches y los
+ * hábitos sin marcar: cancela lo que sobra y (re)agenda lo que falta.
+ */
+const reprogramar = (): Promise<void> => {
 	reprogramando = reprogramando.then(async () => {
+		const preferencias = usePreferenciasNotificaciones.getState();
 		const [habitos, registros, agendadas] = await Promise.all([
 			habitosDb.todos(),
 			registrosHabitoDb.todos(),
 			Notifications.getAllScheduledNotificationsAsync(),
 		]);
-		const deseados = recordatoriosPendientes(habitos, registros);
-		const idsDeseados = new Set(deseados.map((r) => r.id));
-		for (const n of agendadas) {
-			if (n.identifier.startsWith(PREFIJO_PENDIENTES) && !idsDeseados.has(n.identifier))
-				await Notifications.cancelScheduledNotificationAsync(n.identifier);
-		}
+		const plan = planDeNotificaciones(
+			agendadas.map((n) => n.identifier),
+			recordatoriosPendientes(habitos, registros),
+			preferencias,
+		);
+		for (const id of plan.cancelar) await Notifications.cancelScheduledNotificationAsync(id);
+		if (!plan.agendar.length && !plan.resumenSemanal) return;
+		if (!(await pedirPermiso())) return;
+		if (plan.resumenSemanal) await agendarResumenSemanal();
 		// Reagendar con el mismo identifier reemplaza la anterior (actualiza el texto).
-		for (const r of deseados) {
+		for (const r of plan.agendar) {
 			await Notifications.scheduleNotificationAsync({
 				identifier: r.id,
 				content: { title: r.titulo, body: r.cuerpo, data: { url: "/" } },
 				trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.fecha },
 			});
 		}
-	}).catch((e) => console.warn("No se pudieron reprogramar los recordatorios de hábitos", e));
+	}).catch((e) => console.warn("No se pudieron reprogramar las notificaciones de hábitos", e));
 	return reprogramando;
+};
+
+/** Si iOS deja mostrar las notificaciones de la app (el usuario puede apagarlas en Ajustes). */
+export const notificacionesPermitidasPorElSistema = async (): Promise<boolean> => {
+	const permisos = await Notifications.getPermissionsAsync();
+	return permisos.granted || permisos.canAskAgain;
 };
 
 /**
@@ -85,7 +105,7 @@ export const iniciarNotificacionesHabitos = (alTocar: (ruta: string) => void): (
 	let temporizador: ReturnType<typeof setTimeout> | undefined;
 	const pedirReprogramacion = () => {
 		clearTimeout(temporizador);
-		temporizador = setTimeout(() => void reprogramarPendientes(), 1000);
+		temporizador = setTimeout(() => void reprogramar(), 1000);
 	};
 
 	// El arranque en frío puede entregar el mismo toque por las dos vías.
@@ -101,11 +121,13 @@ export const iniciarNotificacionesHabitos = (alTocar: (ruta: string) => void): (
 	};
 
 	let cancelarCambios = () => {};
-	void pedirPermiso().then(async (permitido) => {
-		if (!activo || !permitido) return;
-		await agendarResumenSemanal();
-		await reprogramarPendientes();
+	let cancelarPreferencias = () => {};
+	void esperarPreferenciasNotificaciones().then(async () => {
+		if (!activo) return;
+		await reprogramar();
 		cancelarCambios = suscribirseACambios(pedirReprogramacion);
+		// Un switch cambiado se aplica enseguida (y pide permiso si hace falta).
+		cancelarPreferencias = usePreferenciasNotificaciones.subscribe(() => void reprogramar());
 	});
 
 	// Si la app se abrió tocando una notificación (arranque en frío).
@@ -122,6 +144,7 @@ export const iniciarNotificacionesHabitos = (alTocar: (ruta: string) => void): (
 		activo = false;
 		clearTimeout(temporizador);
 		cancelarCambios();
+		cancelarPreferencias();
 		subRespuesta.remove();
 		subAppState.remove();
 	};
