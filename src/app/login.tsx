@@ -35,6 +35,11 @@ export default function Login() {
 	}, []);
 
 	const entrarConPassword = async () => {
+		if (isLoading) return;
+		if (!password) {
+			setError("Escribí la contraseña");
+			return;
+		}
 		setError("");
 		setIsLoading(true);
 		try {
@@ -107,6 +112,8 @@ export default function Login() {
 								placeholder="Contraseña"
 								required
 								disabled={isLoading}
+								autoFocus={!mostrarFaceId}
+								onSubmit={() => void entrarConPassword()}
 							/>
 
 							{error !== "" && (
