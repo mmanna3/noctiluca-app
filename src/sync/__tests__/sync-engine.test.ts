@@ -207,3 +207,12 @@ describe("iniciarSync", () => {
 		expect(mockCambios).toHaveBeenCalled();
 	});
 });
+
+describe("retrasoReintentoMs", () => {
+	test("crece al doble desde 15 s y se queda en 5 min", () => {
+		const { retrasoReintentoMs } = require("../sync-engine") as typeof import("../sync-engine");
+		expect([1, 2, 3, 4, 5, 6, 10].map(retrasoReintentoMs)).toEqual([
+			15_000, 30_000, 60_000, 120_000, 240_000, 300_000, 300_000,
+		]);
+	});
+});

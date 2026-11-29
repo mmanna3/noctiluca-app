@@ -28,6 +28,23 @@ import { actualizarWidgetsObjetivos } from "./widgets-objetivos";
 let enEjecucion = false;
 let pendienteDeCorrer = false;
 
+/**
+ * Espera antes de reintentar solo tras un sync fallido: 15 s, 30 s, 1 min… hasta
+ * 5 min. Sin esto, si el backend se caía con la red "conectada", lo pendiente
+ * quedaba esperando a la próxima edición, a volver a la app o a tocar el indicador.
+ */
+export const retrasoReintentoMs = (fallosSeguidos: number): number =>
+	Math.min(15_000 * 2 ** Math.max(0, fallosSeguidos - 1), 5 * 60_000);
+
+let fallosSeguidos = 0;
+let timerReintento: ReturnType<typeof setTimeout> | undefined;
+
+const programarReintento = (): void => {
+	clearTimeout(timerReintento);
+	fallosSeguidos += 1;
+	timerReintento = setTimeout(() => void sincronizar(), retrasoReintentoMs(fallosSeguidos));
+};
+
 /** Encola una sincronización, coalesciendo llamadas mientras una está en curso. */
 export const sincronizarPronto = (): void => {
 	void sincronizar();
@@ -63,11 +80,14 @@ export const sincronizar = async (): Promise<void> => {
 		enEjecucion = false;
 		useEstadoSync.getState().setSincronizando(false);
 		if (syncOk) {
+			fallosSeguidos = 0;
+			clearTimeout(timerReintento);
 			const store = useEstadoSync.getState();
 			store.setSyncInicialCompleto(true);
 			store.setEstado(recalcularEstado(store.pendientes, store.online));
 		}
 		await refrescarPendientes();
+		if (!syncOk && useAuth.getState().token) programarReintento();
 		if (pendienteDeCorrer) {
 			pendienteDeCorrer = false;
 			void sincronizar();
