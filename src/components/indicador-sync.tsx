@@ -1,42 +1,35 @@
-import { pedirSync } from "@/sync/pedir-sync";
+import { pedirSync, reintentarNoSubidos } from "@/sync/pedir-sync";
 import { useEstadoSync } from "@/sync/estado-sync";
-import { EstadoGuardado } from "@/sync/tipos";
+import { vistaIndicador } from "@/utils/vista-indicador-sync";
 import { TouchableOpacity, View } from "react-native";
 import { Text } from "@/components/ui/texto";
 import Toast from "react-native-toast-message";
 
-const textoGlobal: Record<EstadoGuardado, string> = {
-	guardado: "Sincronizado ✓",
-	guardando: "Pendiente de subir",
-	pendiente: "Pendiente de subir",
-	"sin-conexion": "Sin conexión",
-	error: "Error al sincronizar",
-};
-
-const colorTexto = (estado: EstadoGuardado, online: boolean): string => {
-	if (estado === "error") return "text-red-500";
-	if (!online || estado === "sin-conexion") return "text-amber-600";
-	if (estado === "guardando" || estado === "pendiente") return "text-amber-600";
-	return "text-gray-500";
-};
-
 const IndicadorSync = () => {
 	const online = useEstadoSync((s) => s.online);
 	const pendientes = useEstadoSync((s) => s.pendientes);
+	const muertas = useEstadoSync((s) => s.muertas);
 	const estado = useEstadoSync((s) => s.estado);
 	const sincronizando = useEstadoSync((s) => s.sincronizando);
+	const syncInicialCompleto = useEstadoSync((s) => s.syncInicialCompleto);
 	const solicitudesActivas = useEstadoSync((s) => s.solicitudesActivas);
 	const guardando = solicitudesActivas > 0 || sincronizando;
 
-	const etiqueta = guardando ? "Guardando…" : textoGlobal[estado];
-	const claseTexto = guardando ? "text-gray-500" : colorTexto(estado, online);
+	const { etiqueta, claseTexto, reintentaMuertas } = vistaIndicador({
+		estado,
+		online,
+		guardando,
+		muertas,
+		syncInicialCompleto,
+	});
 
 	const alPresionar = () => {
 		if (!online) {
 			Toast.show({ type: "error", text1: "Sin conexión — no se puede sincronizar ahora" });
 			return;
 		}
-		pedirSync();
+		if (reintentaMuertas) void reintentarNoSubidos();
+		else pedirSync();
 	};
 
 	return (
@@ -44,6 +37,7 @@ const IndicadorSync = () => {
 			<TouchableOpacity
 				onPress={alPresionar}
 				disabled={guardando}
+				accessibilityRole="button"
 				accessibilityLabel={`Estado de sincronización: ${etiqueta}. Tocá para sincronizar.`}
 				className={`flex-row items-center gap-1.5 ${guardando ? "opacity-80" : ""}`}
 			>
