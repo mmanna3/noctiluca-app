@@ -78,7 +78,14 @@ export const estiloFuente = (peso: Peso): TextStyle => ({ fontFamily: FAMILIAS[p
  */
 const PesoPadre = createContext<Peso | null>(null);
 
+/**
+ * Sin memo: en web NativeWind le agrega la clase al array de `style` con un
+ * `push` (lo modifica). Si el React Compiler reusara el mismo array entre
+ * renders, las clases se acumularían y, al cambiar `className` (ej. de
+ * `text-white` a `text-gray-500`), seguiría ganando la vieja.
+ */
 export const Text = forwardRef<TextRN, TextProps>(function Text(props, ref) {
+	"use no memo";
 	const padre = useContext(PesoPadre);
 	const pesoPedido = pesoDeClases(props.className);
 	const peso = pesoPedido ?? padre ?? 400;
@@ -96,6 +103,7 @@ export const Text = forwardRef<TextRN, TextProps>(function Text(props, ref) {
 });
 
 export const TextInput = forwardRef<TextInputRN, TextInputProps>(function TextInput(props, ref) {
+	"use no memo"; // ver Text
 	const peso = pesoDeClases(props.className) ?? 400;
 	return (
 		<TextInputRN
