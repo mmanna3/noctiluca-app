@@ -147,6 +147,15 @@ http.createServer((req, res) => {
 				? send(res, 200, { exito: true })
 				: send(res, 400, { exito: false, error: "Contraseña incorrecta" });
 		}
+		// Cambio de contraseña: la actual vale salvo "mal"; la nueva no puede ser vacía.
+		if (url.pathname === "/api/Auth/cambiar-mi-password") {
+			const { passwordActual, passwordNuevo } = JSON.parse(data || "{}");
+			if (!passwordActual || passwordActual === "mal")
+				return send(res, 400, { exito: false, error: "La contraseña actual no es correcta" });
+			if (!passwordNuevo || !passwordNuevo.trim())
+				return send(res, 400, { exito: false, error: "La contraseña nueva no puede estar vacía" });
+			return send(res, 200, { exito: true });
+		}
 		if (url.pathname === "/api/Sync/cambios") {
 			const desde = Number(url.searchParams.get("desde") ?? 0);
 			return send(res, 200, pullDesde(desde));

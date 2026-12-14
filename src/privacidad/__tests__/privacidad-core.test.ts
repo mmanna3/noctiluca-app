@@ -1,11 +1,12 @@
 import {
 	carpetaRaizDe,
 	esCarpetaPrivada,
+	errorEnPasswordNueva,
 	escritoEsPrivado,
 	evaluarDestinoPrivado,
 	filtrarEscritosPublicos,
 	pantallaPuedeSerPrivada,
-	respuestaRechazoValidarPassword,
+	rechazoDelBackend,
 	rutaDePantalla,
 } from "../privacidad-core";
 import { CarpetaLocal, EscritoLocal } from "@/sync/tipos";
@@ -185,22 +186,37 @@ describe("privacidad-core", () => {
 	});
 });
 
-describe("respuestaRechazoValidarPassword", () => {
+describe("rechazoDelBackend", () => {
 	const apiException = (status: number, response: string) => ({ isApiException: true, status, response });
 
 	it("un 400 del backend es una contraseña incorrecta, con el mensaje del backend", () => {
 		expect(
-			respuestaRechazoValidarPassword(apiException(400, JSON.stringify({ exito: false, error: "Contraseña incorrecta" }))),
+			rechazoDelBackend(apiException(400, JSON.stringify({ exito: false, error: "Contraseña incorrecta" }))),
 		).toEqual({ exito: false, error: "Contraseña incorrecta" });
 	});
 
 	it("un 400 sin cuerpo legible sigue siendo un rechazo", () => {
-		expect(respuestaRechazoValidarPassword(apiException(400, ""))).toEqual({ exito: false });
+		expect(rechazoDelBackend(apiException(400, ""))).toEqual({ exito: false });
 	});
 
 	it("los errores de red y del servidor no son un rechazo", () => {
-		expect(respuestaRechazoValidarPassword(new TypeError("Failed to fetch"))).toBeUndefined();
-		expect(respuestaRechazoValidarPassword(apiException(500, "boom"))).toBeUndefined();
-		expect(respuestaRechazoValidarPassword(null)).toBeUndefined();
+		expect(rechazoDelBackend(new TypeError("Failed to fetch"))).toBeUndefined();
+		expect(rechazoDelBackend(apiException(500, "boom"))).toBeUndefined();
+		expect(rechazoDelBackend(null)).toBeUndefined();
+	});
+});
+
+describe("errorEnPasswordNueva", () => {
+	it("pide la nueva si está vacía o en blanco", () => {
+		expect(errorEnPasswordNueva("", "")).toBe("Escribí la contraseña nueva");
+		expect(errorEnPasswordNueva("  ", "  ")).toBe("Escribí la contraseña nueva");
+	});
+
+	it("avisa si la repetida no coincide", () => {
+		expect(errorEnPasswordNueva("nueva-1", "nueva-2")).toBe("Las contraseñas nuevas no coinciden");
+	});
+
+	it("deja pasar una nueva bien repetida", () => {
+		expect(errorEnPasswordNueva("nueva-1", "nueva-1")).toBeNull();
 	});
 });

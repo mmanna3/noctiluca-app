@@ -62,6 +62,7 @@ const useNavegacion = () => {
 		irAPapelera: () => router.push("/papelera"),
 		irAModoLectura: () => router.push("/modo-lectura"),
 		irAHabitos: () => router.push("/habitos"),
+		irACambiarPassword: () => router.push("/cambiar-password"),
 		irAResumenHabitos: () => router.push("/resumen-habitos"),
 		irAListaObjetivos: (listaIdDestino: number) =>
 			router.push(`/lista-objetivos/${listaIdDestino}`),

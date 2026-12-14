@@ -106,6 +106,48 @@ export class Client {
      * @param body (optional) 
      * @return Success
      */
+    cambiarMiPassword(body: CambiarMiPasswordDTO | undefined): Promise<CambiarMiPasswordResponseDTO> {
+        let url_ = this.baseUrl + "/api/Auth/cambiar-mi-password";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(body);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "text/plain"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processCambiarMiPassword(_response);
+        });
+    }
+
+    protected processCambiarMiPassword(response: Response): Promise<CambiarMiPasswordResponseDTO> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = CambiarMiPasswordResponseDTO.fromJS(resultData200);
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<CambiarMiPasswordResponseDTO>(null as any);
+    }
+
+    /**
+     * @param body (optional) 
+     * @return Success
+     */
     cambiarPassword(body: CambiarPasswordDTO | undefined): Promise<LoginResponseDTO> {
         let url_ = this.baseUrl + "/api/Auth/cambiar-password";
         url_ = url_.replace(/[?&]$/, "");
@@ -1418,6 +1460,86 @@ export class ActualizarPosicionesDTO implements IActualizarPosicionesDTO {
 
 export interface IActualizarPosicionesDTO {
     posiciones: PosicionCarpetaDTO[];
+}
+
+export class CambiarMiPasswordDTO implements ICambiarMiPasswordDTO {
+    passwordActual!: string;
+    passwordNuevo!: string;
+
+    constructor(data?: ICambiarMiPasswordDTO) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.passwordActual = _data["passwordActual"];
+            this.passwordNuevo = _data["passwordNuevo"];
+        }
+    }
+
+    static fromJS(data: any): CambiarMiPasswordDTO {
+        data = typeof data === 'object' ? data : {};
+        let result = new CambiarMiPasswordDTO();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["passwordActual"] = this.passwordActual;
+        data["passwordNuevo"] = this.passwordNuevo;
+        return data;
+    }
+}
+
+export interface ICambiarMiPasswordDTO {
+    passwordActual: string;
+    passwordNuevo: string;
+}
+
+export class CambiarMiPasswordResponseDTO implements ICambiarMiPasswordResponseDTO {
+    exito?: boolean;
+    error?: string | undefined;
+
+    constructor(data?: ICambiarMiPasswordResponseDTO) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.exito = _data["exito"];
+            this.error = _data["error"];
+        }
+    }
+
+    static fromJS(data: any): CambiarMiPasswordResponseDTO {
+        data = typeof data === 'object' ? data : {};
+        let result = new CambiarMiPasswordResponseDTO();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["exito"] = this.exito;
+        data["error"] = this.error;
+        return data;
+    }
+}
+
+export interface ICambiarMiPasswordResponseDTO {
+    exito?: boolean;
+    error?: string | undefined;
 }
 
 export class CambiarPasswordDTO implements ICambiarPasswordDTO {

@@ -16,7 +16,7 @@ import { Ionicons } from "@expo/vector-icons";
  * ancho) gracias a `flex-wrap` + `justify-between`.
  */
 export default function MenuScreen() {
-	const { irAlInicio, irAAdministrarHabitos, irAResumenHabitos, irANuevaCarpeta, irAPapelera, irALogin } =
+	const { irAlInicio, irAAdministrarHabitos, irAResumenHabitos, irANuevaCarpeta, irAPapelera, irALogin, irACambiarPassword } =
 		useNavegacion();
 
 	const cerrarSesion = () => {
@@ -52,6 +52,11 @@ export default function MenuScreen() {
 						icono={<Ionicons name="trash-outline" size={22} color="#0f172a" />}
 						etiqueta="Tacho"
 						onClick={irAPapelera}
+					/>
+					<PastillaAcceso
+						icono={<Ionicons name="key-outline" size={22} color="#0f172a" />}
+						etiqueta="Contraseña"
+						onClick={irACambiarPassword}
 					/>
 					<PastillaAcceso
 						icono={<Ionicons name="close" size={22} color="#0f172a" />}

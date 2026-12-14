@@ -9,7 +9,7 @@ import { registrarSesionTrasPassword, useSesionPrivada } from "@/hooks/use-sesio
 import {
 	etiquetaMotivoSesionPrivada,
 	MotivoSesionPrivada,
-	respuestaRechazoValidarPassword,
+	rechazoDelBackend,
 } from "@/privacidad/privacidad-core";
 import { useEffect, useState } from "react";
 import { View, TouchableOpacity } from "react-native";
@@ -79,7 +79,7 @@ const PedirPassword = ({ motivo, onDesbloqueado, compacto = false }: Props) => {
 					respuestaOnline = await api.validarPassword(new ValidarPasswordDTO({ password }));
 				} catch (errorRed) {
 					// Una contraseña incorrecta vuelve como 400: es una respuesta, no un error de red.
-					respuestaOnline = respuestaRechazoValidarPassword(errorRed);
+					respuestaOnline = rechazoDelBackend(errorRed);
 					if (!respuestaOnline && !puedeValidarOffline) throw errorRed;
 				}
 			}

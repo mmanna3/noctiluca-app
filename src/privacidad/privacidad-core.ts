@@ -157,11 +157,12 @@ export const etiquetaMotivoSesionPrivada = (motivo: MotivoSesionPrivada): string
 };
 
 /**
- * El backend contesta una contraseña incorrecta con 400 y `{ exito: false, error }`,
- * y el cliente generado lo convierte en una excepción. Si el error es ese rechazo,
- * devuelve la respuesta del backend; si es otra cosa (red, 500…), `undefined`.
+ * El backend contesta los rechazos de Auth (contraseña incorrecta, etc.) con 400 y
+ * `{ exito: false, error }`, y el cliente generado lo convierte en una excepción.
+ * Si el error es ese rechazo, devuelve la respuesta del backend; si es otra cosa
+ * (red, 500…), `undefined`.
  */
-export const respuestaRechazoValidarPassword = (
+export const rechazoDelBackend = (
 	error: unknown,
 ): { exito: false; error?: string } | undefined => {
 	const e = error as { isApiException?: boolean; status?: number; response?: string } | null;
@@ -173,4 +174,11 @@ export const respuestaRechazoValidarPassword = (
 	} catch {
 		return { exito: false };
 	}
+};
+
+/** Chequeo antes de mandar el cambio de contraseña. Devuelve el error a mostrar, o null. */
+export const errorEnPasswordNueva = (nueva: string, repetida: string): string | null => {
+	if (nueva.trim() === "") return "Escribí la contraseña nueva";
+	if (nueva !== repetida) return "Las contraseñas nuevas no coinciden";
+	return null;
 };
