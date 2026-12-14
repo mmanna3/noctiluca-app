@@ -5,6 +5,7 @@ import {
 	evaluarDestinoPrivado,
 	filtrarEscritosPublicos,
 	pantallaPuedeSerPrivada,
+	respuestaRechazoValidarPassword,
 	rutaDePantalla,
 } from "../privacidad-core";
 import { CarpetaLocal, EscritoLocal } from "@/sync/tipos";
@@ -181,5 +182,25 @@ describe("privacidad-core", () => {
 			expect(pantallaPuedeSerPrivada("habitos/index", undefined)).toBe(false);
 			expect(pantallaPuedeSerPrivada("nuevo", undefined)).toBe(false);
 		});
+	});
+});
+
+describe("respuestaRechazoValidarPassword", () => {
+	const apiException = (status: number, response: string) => ({ isApiException: true, status, response });
+
+	it("un 400 del backend es una contraseña incorrecta, con el mensaje del backend", () => {
+		expect(
+			respuestaRechazoValidarPassword(apiException(400, JSON.stringify({ exito: false, error: "Contraseña incorrecta" }))),
+		).toEqual({ exito: false, error: "Contraseña incorrecta" });
+	});
+
+	it("un 400 sin cuerpo legible sigue siendo un rechazo", () => {
+		expect(respuestaRechazoValidarPassword(apiException(400, ""))).toEqual({ exito: false });
+	});
+
+	it("los errores de red y del servidor no son un rechazo", () => {
+		expect(respuestaRechazoValidarPassword(new TypeError("Failed to fetch"))).toBeUndefined();
+		expect(respuestaRechazoValidarPassword(apiException(500, "boom"))).toBeUndefined();
+		expect(respuestaRechazoValidarPassword(null)).toBeUndefined();
 	});
 });

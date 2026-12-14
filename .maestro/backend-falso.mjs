@@ -142,7 +142,10 @@ http.createServer((req, res) => {
 		// Cualquier contraseña vale salvo "mal" (para probar el error).
 		if (url.pathname === "/api/Auth/validar-password") {
 			const { password } = JSON.parse(data || "{}");
-			return send(res, 200, password && password !== "mal" ? { exito: true } : { exito: false, error: "Contraseña incorrecta" });
+			// Como el backend real: una contraseña incorrecta vuelve con 400.
+			return password && password !== "mal"
+				? send(res, 200, { exito: true })
+				: send(res, 400, { exito: false, error: "Contraseña incorrecta" });
 		}
 		if (url.pathname === "/api/Sync/cambios") {
 			const desde = Number(url.searchParams.get("desde") ?? 0);

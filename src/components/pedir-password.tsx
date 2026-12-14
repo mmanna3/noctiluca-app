@@ -6,7 +6,11 @@ import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { useAuth } from "@/hooks/use-auth";
 import { autenticarConBiometria, biometriaDisponible } from "@/hooks/use-biometria";
 import { registrarSesionTrasPassword, useSesionPrivada } from "@/hooks/use-sesion-privada";
-import { etiquetaMotivoSesionPrivada, MotivoSesionPrivada } from "@/privacidad/privacidad-core";
+import {
+	etiquetaMotivoSesionPrivada,
+	MotivoSesionPrivada,
+	respuestaRechazoValidarPassword,
+} from "@/privacidad/privacidad-core";
 import { useEffect, useState } from "react";
 import { View, TouchableOpacity } from "react-native";
 import { Text } from "@/components/ui/texto";
@@ -74,7 +78,9 @@ const PedirPassword = ({ motivo, onDesbloqueado, compacto = false }: Props) => {
 				try {
 					respuestaOnline = await api.validarPassword(new ValidarPasswordDTO({ password }));
 				} catch (errorRed) {
-					if (!puedeValidarOffline) throw errorRed;
+					// Una contraseña incorrecta vuelve como 400: es una respuesta, no un error de red.
+					respuestaOnline = respuestaRechazoValidarPassword(errorRed);
+					if (!respuestaOnline && !puedeValidarOffline) throw errorRed;
 				}
 			}
 

@@ -155,3 +155,22 @@ export const etiquetaMotivoSesionPrivada = (motivo: MotivoSesionPrivada): string
 		return "Carpetas privadas";
 	}
 };
+
+/**
+ * El backend contesta una contraseña incorrecta con 400 y `{ exito: false, error }`,
+ * y el cliente generado lo convierte en una excepción. Si el error es ese rechazo,
+ * devuelve la respuesta del backend; si es otra cosa (red, 500…), `undefined`.
+ */
+export const respuestaRechazoValidarPassword = (
+	error: unknown,
+): { exito: false; error?: string } | undefined => {
+	const e = error as { isApiException?: boolean; status?: number; response?: string } | null;
+	if (!e || e.isApiException !== true || e.status !== 400) return undefined;
+	try {
+		const cuerpo = JSON.parse(e.response ?? "") as { error?: unknown } | null;
+		const mensaje = typeof cuerpo?.error === "string" && cuerpo.error ? cuerpo.error : undefined;
+		return { exito: false, error: mensaje };
+	} catch {
+		return { exito: false };
+	}
+};
